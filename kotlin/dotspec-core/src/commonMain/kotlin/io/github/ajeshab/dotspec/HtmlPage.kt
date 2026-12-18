@@ -37,7 +37,7 @@ internal object HtmlRules {
             if (hit != null) err("$path.$field", "\"$hit\" is not allowed. Pages run offline: no links, network, storage, other windows or eval.")
         }
         node.height?.let { if (it < Limits.BOX_MIN || it > Limits.BOX_MAX) issues += Issue("$path.height", "range", "height goes from ${Limits.BOX_MIN} to ${Limits.BOX_MAX}.") }
-        node.label?.let { if (it.length > Limits.LABEL_MAX_LEN) issues += Issue("$path.label", "text_length", "At most ${Limits.LABEL_MAX_LEN} characters.") }
+        node.label?.let { if (it.length > Limits.LABEL_MAX_LEN) issues += Issue("$path.label", "length", "Text is ${it.length} characters; the limit is ${Limits.LABEL_MAX_LEN}.") }
     }
 
     /** True for // that starts a protocol-relative link, not a JS line comment. */
