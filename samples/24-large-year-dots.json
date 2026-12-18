@@ -1,0 +1,21 @@
+{
+  "v": 2,
+  "size": "large",
+  "theme": { "bg": "#000000", "fg": "#FFFFFF", "accent": "#FF2D2D", "muted": "#2B2B2B", "radius": 28 },
+  "root": {
+    "type": "column", "padding": 16, "gap": 12,
+    "children": [
+      { "type": "row", "align": "end", "fill": true, "children": [
+        { "type": "dotmatrix", "value": "{{date.year}}", "dot": 4, "gap": 1, "color": "fg" },
+        { "type": "spacer" },
+        { "type": "text", "value": "{{date.year_progress_pct}}%", "style": "title", "color": "accent", "maxLines": 1 }
+      ]},
+      { "type": "grid", "rows": 15, "cols": 25, "progress": "{{date.year_progress}}", "cell": 7, "gap": 4 },
+      { "type": "spacer" },
+      { "type": "row", "gap": 6, "align": "center", "children": [
+        { "type": "shape", "shape": "dot", "size": 6, "color": "accent" },
+        { "type": "text", "value": "Day {{date.day_of_year}} of the year", "style": "caption", "color": "#9A9A9A", "maxLines": 1 }
+      ]}
+    ]
+  }
+}

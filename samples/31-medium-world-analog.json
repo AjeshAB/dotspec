@@ -1,0 +1,31 @@
+{
+  "v": 2,
+  "size": "medium",
+  "theme": { "bg": "#F4F1EA", "fg": "#1C1B19", "accent": "#E4572E", "muted": "#B8B2A6", "radius": 24 },
+  "data": {
+    "dubai": { "source": "clock", "tz": "Asia/Dubai", "label": "Dubai" },
+    "london": { "source": "clock", "tz": "Europe/London", "label": "London" },
+    "nyc": { "source": "clock", "tz": "America/New_York", "label": "New York" }
+  },
+  "root": {
+    "type": "row", "padding": 14, "arrange": "center", "align": "center",
+    "children": [
+      { "type": "column", "grow": true, "gap": 6, "align": "center", "children": [
+        { "type": "clock", "size": 64, "face": "#FFFFFF" },
+        { "type": "text", "value": "Here", "style": "caption", "weight": "semibold", "align": "center", "maxLines": 1 }
+      ]},
+      { "type": "column", "grow": true, "gap": 6, "align": "center", "children": [
+        { "type": "clock", "size": 64, "face": "#FFFFFF", "zone": "dubai" },
+        { "type": "text", "value": "{{dubai.label}}", "style": "caption", "weight": "semibold", "align": "center", "maxLines": 1 }
+      ]},
+      { "type": "column", "grow": true, "gap": 6, "align": "center", "children": [
+        { "type": "clock", "size": 64, "face": "#FFFFFF", "zone": "london" },
+        { "type": "text", "value": "{{london.label}}", "style": "caption", "weight": "semibold", "align": "center", "maxLines": 1 }
+      ]},
+      { "type": "column", "grow": true, "gap": 6, "align": "center", "children": [
+        { "type": "clock", "size": 64, "face": "#FFFFFF", "zone": "nyc" },
+        { "type": "text", "value": "{{nyc.label}}", "style": "caption", "weight": "semibold", "align": "center", "maxLines": 1 }
+      ]}
+    ]
+  }
+}

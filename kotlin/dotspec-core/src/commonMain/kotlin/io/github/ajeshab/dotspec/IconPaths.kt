@@ -60,6 +60,37 @@ object IconPaths {
             Layer("M9,18V5l12,-2v13", stroke = 2f),
             Layer("M6,15a3,3 0,1 1,0 6a3,3 0,1 1,0 -6zM18,13a3,3 0,1 1,0 6a3,3 0,1 1,0 -6z"),
         ),
+        // v2
+        "play" to listOf(Layer("M8,5v14l11,-7z")),
+        "pause" to listOf(Layer("M6,5h4v14h-4zM14,5h4v14h-4z")),
+        "plus" to listOf(Layer("M12,5v14M5,12h14", stroke = 2f)),
+        "arrow_up" to listOf(Layer("M12,19V5M5,12l7,-7 7,7", stroke = 2f)),
+        "arrow_down" to listOf(Layer("M12,5v14M19,12l-7,7 -7,-7", stroke = 2f)),
+        "arrow_right" to listOf(Layer("M5,12h14M12,5l7,7 -7,7", stroke = 2f)),
+        "circle" to listOf(Layer("M12,3a9,9 0,1 1,0 18a9,9 0,1 1,0 -18z", stroke = 2f)),
+        "check_circle" to listOf(
+            Layer("M12,3a9,9 0,1 1,0 18a9,9 0,1 1,0 -18z", stroke = 2f),
+            Layer("M8,12.5l2.5,2.5 5.5,-5.5", stroke = 2f),
+        ),
+        "flame" to listOf(Layer("M12,2C12,2 6,8 6,14a6,6 0,0 0,12 0c0,-3 -1.5,-5 -3,-6.5c0,2 -1,3.5 -2.5,4C13,9 13.5,5 12,2z")),
+        "mail" to listOf(
+            Layer("M3,5h18v14h-18z", stroke = 2f),
+            Layer("M3,6l9,7 9,-7", stroke = 2f),
+        ),
+        "wifi" to listOf(
+            Layer("M2,9a15,15 0,0 1,20 0M5,12.5a10.5,10.5 0,0 1,14 0M8.5,16a5.5,5.5 0,0 1,7 0", stroke = 2f),
+            Layer("M12,18.5a1.5,1.5 0,1 1,0 3a1.5,1.5 0,1 1,0 -3z"),
+        ),
+        "bell" to listOf(
+            Layer("M12,22a2,2 0,0 0,2 -2h-4a2,2 0,0 0,2 2zM18,16v-5c0,-3.07 -1.64,-5.64 -4.5,-6.32V4a1.5,1.5 0,0 0,-3 0v0.68C7.63,5.36 6,7.92 6,11v5l-2,2v1h16v-1z"),
+        ),
+        "home" to listOf(Layer("M10,20v-6h4v6h5v-8h3L12,3 2,12h3v8z")),
+        "lock" to listOf(
+            Layer("M6,10h12a1,1 0,0 1,1 1v9a1,1 0,0 1,-1 1h-12a1,1 0,0 1,-1 -1v-9a1,1 0,0 1,1 -1z"),
+            Layer("M8,10V7a4,4 0,0 1,8 0v3", stroke = 2f),
+        ),
+        "person" to listOf(Layer("M12,12a4,4 0,1 0,0 -8a4,4 0,1 0,0 8zM12,14c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z")),
+        "bed" to listOf(Layer("M7,13c1.66,0 3,-1.34 3,-3S8.66,7 7,7s-3,1.34 -3,3 1.34,3 3,3zM19,7h-8v7H3V5H1v15h2v-3h18v3h2v-9c0,-2.21 -1.79,-4 -4,-4z")),
     )
 
     /** SF Symbol names used by the iOS renderer. */
@@ -68,5 +99,10 @@ object IconPaths {
         "snow" to "snowflake", "bolt" to "bolt.fill", "drop" to "drop.fill", "battery" to "battery.75percent",
         "heart" to "heart.fill", "star" to "star.fill", "sparkle" to "sparkle", "check" to "checkmark",
         "clock" to "clock", "calendar" to "calendar", "pin" to "mappin", "music" to "music.note",
+        // v2
+        "play" to "play.fill", "pause" to "pause.fill", "plus" to "plus", "arrow_up" to "arrow.up",
+        "arrow_down" to "arrow.down", "arrow_right" to "arrow.right", "circle" to "circle", "check_circle" to "checkmark.circle",
+        "flame" to "flame.fill", "mail" to "envelope", "wifi" to "wifi", "bell" to "bell.fill",
+        "home" to "house.fill", "lock" to "lock.fill", "person" to "person.fill", "bed" to "bed.double.fill",
     )
 }

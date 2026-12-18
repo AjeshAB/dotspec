@@ -9,9 +9,18 @@ use serde::Serialize;
 use std::sync::LazyLock;
 
 pub mod limits {
-    pub const VERSION: i32 = 1;
+    pub const VERSION: i32 = 2;
+    pub const V1: i32 = 1;
     pub const MAX_DEPTH: usize = 6;
     pub const MAX_NODES: usize = 30;
+    pub const MAX_NODES_V2: usize = 40;
+    pub fn max_nodes(v: i32) -> usize {
+        if v >= 2 {
+            MAX_NODES_V2
+        } else {
+            MAX_NODES
+        }
+    }
     pub const MAX_CHILDREN: usize = 10;
     pub const MAX_DATA_SOURCES: usize = 4;
     pub const PADDING_MAX: i32 = 32;
@@ -28,6 +37,27 @@ pub mod limits {
     pub const SHAPE_SIZE: (i32, i32) = (1, 64);
     pub const RECT: (i32, i32) = (1, 320);
     pub const MIN_CONTRAST: f64 = 3.0;
+    pub const GRADIENT_MAX_COLORS: usize = 3;
+    pub const BORDER: (i32, i32) = (1, 4);
+    pub const BOX: (i32, i32) = (1, 360);
+    pub const TEXT_SIZE: (i32, i32) = (8, 120);
+    pub const SEGMENTS_MAX: i32 = 60;
+    pub const CHART_VALUES: (usize, usize) = (2, 32);
+    pub const CHART_VALUE_MAX: f64 = 1_000_000.0;
+    pub const CHART_SIZE: (i32, i32) = (16, 240);
+    pub const CHART_GAP_MAX: i32 = 12;
+    pub const CHART_RADIUS_MAX: i32 = 16;
+    pub const LINE: (i32, i32) = (1, 8);
+    pub const GRID_ROWS_MAX: i32 = 16;
+    pub const GRID_COLS_MAX: i32 = 32;
+    pub const GRID_MAX_CELLS: i32 = 400;
+    pub const CELL: (i32, i32) = (2, 32);
+    pub const CELL_GAP_MAX: i32 = 12;
+    pub const DOTMATRIX_MAX_LEN: usize = 48;
+    pub const DOT: (i32, i32) = (1, 12);
+    pub const DOT_GAP_MAX: i32 = 6;
+    pub const CLOCK: (i32, i32) = (32, 240);
+    pub const BLUR_MAX: i32 = 24;
 }
 use limits::*;
 
@@ -124,8 +154,12 @@ fn len16(s: &str) -> usize {
 
 pub fn validate(spec: &DotSpec) -> Report {
     let mut r = Report::default();
-    if spec.v != VERSION {
-        r.err("$.v", "version", format!("Only DotSpec v{VERSION} is supported."));
+    if spec.v < V1 || spec.v > VERSION {
+        r.err("$.v", "version", format!("Unknown DotSpec version {}; use 1 or {VERSION}.", spec.v));
+    } else if spec.v < 2 {
+        for f in crate::versions::v2_features(spec) {
+            r.err(f.path, "version", format!("This uses {}, which needs DotSpec v2; set \"v\": 2.", f.what));
+        }
     }
 
     let t = &spec.theme;
@@ -189,8 +223,10 @@ pub fn validate(spec: &DotSpec) -> Report {
     let mut count = 0usize;
     let mut max_depth = 0usize;
     visit(spec, &spec.root, "$.root".to_string(), 1, &mut count, &mut max_depth, &mut r);
-    if count > MAX_NODES {
-        r.err("$.root", "node_count", format!("Too many nodes ({count}); the limit is {MAX_NODES}."));
+    let max = max_nodes(spec.v);
+    if count > max {
+        let more = if spec.v < 2 && count <= MAX_NODES_V2 { format!(" DotSpec v2 allows {MAX_NODES_V2}.") } else { String::new() };
+        r.err("$.root", "node_count", format!("Too many nodes ({count}); the limit is {max}.{more}"));
     }
     if max_depth > MAX_DEPTH {
         r.err("$.root", "depth", format!("Tree is {max_depth} levels deep; the limit is {MAX_DEPTH}."));
@@ -228,6 +264,28 @@ fn check_node(spec: &DotSpec, node: &Node, path: &str, r: &mut Report) {
         range(r, &format!("{path}.padding"), c.padding, 0, PADDING_MAX);
         range(r, &format!("{path}.radius"), c.radius, 0, RADIUS_MAX);
         color(r, format!("{path}.bg"), c.bg);
+        for (name, v) in c.pads {
+            if let Some(v) = v {
+                range(r, &format!("{path}.{name}"), v, 0, PADDING_MAX);
+            }
+        }
+        if let Some(g) = c.gradient {
+            if g.colors.len() < 2 || g.colors.len() > GRADIENT_MAX_COLORS {
+                r.err(format!("{path}.gradient.colors"), "gradient", format!("A gradient needs 2 or {GRADIENT_MAX_COLORS} colours."));
+            }
+            for (i, col) in g.colors.iter().enumerate() {
+                color(r, format!("{path}.gradient.colors[{i}]"), Some(col));
+            }
+            range(r, &format!("{path}.gradient.angle"), g.angle, 0, 359);
+        }
+        color(r, format!("{path}.border"), c.border);
+        range(r, &format!("{path}.borderWidth"), c.border_width, BORDER.0, BORDER.1);
+        if let Some(w) = c.width {
+            range(r, &format!("{path}.width"), w, BOX.0, BOX.1);
+        }
+        if let Some(h) = c.height {
+            range(r, &format!("{path}.height"), h, BOX.0, BOX.1);
+        }
     }
     match node {
         Node::Column(n) => range(r, &format!("{path}.gap"), n.gap, 0, GAP_MAX),
@@ -242,6 +300,9 @@ fn check_node(spec: &DotSpec, node: &Node, path: &str, r: &mut Report) {
             text(r, &format!("{path}.value"), &n.value, TEXT_MAX_LEN);
             range(r, &format!("{path}.maxLines"), n.max_lines, MAX_LINES.0, MAX_LINES.1);
             color(r, format!("{path}.color"), Some(&n.color));
+            if let Some(sz) = n.size {
+                range(r, &format!("{path}.size"), sz, TEXT_SIZE.0, TEXT_SIZE.1);
+            }
             template(spec, &format!("{path}.value"), &n.value, r);
         }
         Node::Icon(n) => {
@@ -252,8 +313,8 @@ fn check_node(spec: &DotSpec, node: &Node, path: &str, r: &mut Report) {
                 if !ok {
                     r.err(format!("{path}.name"), "binding", format!("{b} is not an icon binding; use {{{{weather.icon}}}} or a bundled icon name."));
                 }
-            } else if !ICON_NAMES.contains(&n.name.as_str()) {
-                let mut names = ICON_NAMES.to_vec();
+            } else if !ICON_NAMES.contains(&n.name.as_str()) && !ICON_NAMES_V2.contains(&n.name.as_str()) {
+                let mut names: Vec<&str> = ICON_NAMES.iter().chain(ICON_NAMES_V2.iter()).copied().collect();
                 names.sort();
                 r.err(format!("{path}.name"), "icon", format!("Unknown icon \"{}\". Bundled icons: {}.", n.name, names.join(", ")));
             }
@@ -263,27 +324,8 @@ fn check_node(spec: &DotSpec, node: &Node, path: &str, r: &mut Report) {
             range(r, &format!("{path}.thickness"), n.thickness, THICKNESS.0, THICKNESS.1);
             color(r, format!("{path}.color"), Some(&n.color));
             color(r, format!("{path}.track"), Some(&n.track));
-            let p = format!("{path}.value");
-            if let Some(lit) = kotlin_double(n.value.trim()) {
-                if !(0.0..=1.0).contains(&lit) {
-                    r.err(p, "range", "Progress value must be between 0 and 1.");
-                }
-            } else if let Some(b) = bindings::single(&n.value) {
-                match bindings::lookup(spec, &b) {
-                    Some(d) if d.kind == Kind::Number => {
-                        if b.field == "progress" && !countdown_has_from(spec, &b.namespace) {
-                            r.err(p, "binding", format!("{b} needs a from date on data source \"{}\".", b.namespace));
-                        }
-                    }
-                    _ => r.err(
-                        p,
-                        "binding",
-                        format!("{b} is not a numeric binding. Try {{{{battery.fraction}}}}, {{{{date.year_progress}}}} or a countdown's progress."),
-                    ),
-                }
-            } else {
-                r.err(p, "value", "Use a number from 0 to 1 or one numeric binding.");
-            }
+            range(r, &format!("{path}.segments"), n.segments, 0, SEGMENTS_MAX);
+            fraction(spec, &format!("{path}.value"), &n.value, r);
         }
         Node::Shape(n) => {
             range(r, &format!("{path}.size"), n.size, SHAPE_SIZE.0, SHAPE_SIZE.1);
@@ -296,6 +338,151 @@ fn check_node(spec: &DotSpec, node: &Node, path: &str, r: &mut Report) {
             range(r, &format!("{path}.radius"), n.radius, 0, RADIUS_MAX);
             color(r, format!("{path}.color"), Some(&n.color));
         }
+        Node::Chart(n) => {
+            if n.values.len() < CHART_VALUES.0 || n.values.len() > CHART_VALUES.1 {
+                r.err(format!("{path}.values"), "values", format!("A chart needs {} to {} values.", CHART_VALUES.0, CHART_VALUES.1));
+            }
+            for (i, v) in n.values.iter().enumerate() {
+                if !v.is_finite() || *v < 0.0 || *v > CHART_VALUE_MAX {
+                    r.err(format!("{path}.values[{i}]"), "range", format!("Chart values go from 0 to {}.", CHART_VALUE_MAX as i64));
+                }
+            }
+            if let Some(m) = n.max {
+                if !m.is_finite() || m <= 0.0 || m > CHART_VALUE_MAX {
+                    r.err(format!("{path}.max"), "range", format!("max must be above 0 and at most {}.", CHART_VALUE_MAX as i64));
+                }
+            }
+            if let Some(h) = n.highlight {
+                if h < 0 || h as usize >= n.values.len() {
+                    r.err(format!("{path}.highlight"), "range", format!("highlight is an index into values: 0 to {}.", n.values.len() as i64 - 1));
+                }
+            }
+            range(r, &format!("{path}.height"), n.height, CHART_SIZE.0, CHART_SIZE.1);
+            if let Some(w) = n.width {
+                range(r, &format!("{path}.width"), w, CHART_SIZE.0, BOX.1);
+            }
+            range(r, &format!("{path}.gap"), n.gap, 0, CHART_GAP_MAX);
+            range(r, &format!("{path}.radius"), n.radius, 0, CHART_RADIUS_MAX);
+            range(r, &format!("{path}.thickness"), n.thickness, LINE.0, LINE.1);
+            color(r, format!("{path}.color"), Some(&n.color));
+            color(r, format!("{path}.dim"), Some(&n.dim));
+            color(r, format!("{path}.track"), n.track.as_deref());
+        }
+        Node::Grid(n) => {
+            range(r, &format!("{path}.rows"), n.rows, 1, GRID_ROWS_MAX);
+            range(r, &format!("{path}.cols"), n.cols, 1, GRID_COLS_MAX);
+            let cells = n.rows.saturating_mul(n.cols);
+            if cells > GRID_MAX_CELLS {
+                r.err(path, "cells", format!("The grid has {cells} cells; the limit is {GRID_MAX_CELLS}."));
+            }
+            if n.values.is_some() && n.progress.is_some() {
+                r.err(path, "grid", "Use values or progress, not both.");
+            }
+            if let Some(vs) = &n.values {
+                if vs.len() as i64 > cells as i64 {
+                    r.err(format!("{path}.values"), "values", format!("values has {} entries but the grid has {cells} cells.", vs.len()));
+                }
+                for (i, v) in vs.iter().enumerate() {
+                    if !v.is_finite() || *v < 0.0 || *v > 1.0 {
+                        r.err(format!("{path}.values[{i}]"), "range", "Grid values go from 0 to 1.");
+                    }
+                }
+            }
+            if let Some(p) = &n.progress {
+                fraction(spec, &format!("{path}.progress"), p, r);
+            }
+            range(r, &format!("{path}.cell"), n.cell, CELL.0, CELL.1);
+            range(r, &format!("{path}.gap"), n.gap, 0, CELL_GAP_MAX);
+            color(r, format!("{path}.color"), Some(&n.color));
+            color(r, format!("{path}.track"), Some(&n.track));
+        }
+        Node::Dotmatrix(n) => {
+            let p = format!("{path}.value");
+            text(r, &p, &n.value, DOTMATRIX_MAX_LEN);
+            template(spec, &p, &n.value, r);
+            if let Ok(segs) = bindings::parse(&n.value) {
+                let mut bad: Vec<char> = Vec::new();
+                for seg in segs {
+                    if let Segment::Literal(t) = seg {
+                        for c in t.chars() {
+                            if !crate::versions::dotmatrix_supports(c) && !bad.contains(&c) {
+                                bad.push(c);
+                            }
+                        }
+                    }
+                }
+                if !bad.is_empty() {
+                    let list: Vec<String> = bad.iter().map(|c| format!("\"{c}\"")).collect();
+                    r.err(
+                        p,
+                        "glyph",
+                        format!("The dot-matrix font has no {}. It has digits, A to Z, space and : . , - + / % ' ! ? # °.", list.join(" ")),
+                    );
+                }
+            }
+            range(r, &format!("{path}.dot"), n.dot, DOT.0, DOT.1);
+            range(r, &format!("{path}.gap"), n.gap, 0, DOT_GAP_MAX);
+            color(r, format!("{path}.color"), Some(&n.color));
+            color(r, format!("{path}.off"), n.off.as_deref());
+        }
+        Node::Clock(n) => {
+            range(r, &format!("{path}.size"), n.size, CLOCK.0, CLOCK.1);
+            color(r, format!("{path}.face"), n.face.as_deref());
+            color(r, format!("{path}.hands"), Some(&n.hands));
+            color(r, format!("{path}.accent"), Some(&n.accent));
+            color(r, format!("{path}.tickColor"), Some(&n.tick_color));
+            if let Some(z) = &n.zone {
+                if !matches!(spec.data.get(z), Some(DataSource::Clock(_))) {
+                    r.err(
+                        format!("{path}.zone"),
+                        "zone",
+                        "zone must name a clock data source, e.g. {\"dubai\": {\"source\": \"clock\", \"tz\": \"Asia/Dubai\"}}.",
+                    );
+                }
+            }
+        }
+        Node::Image(n) => {
+            if !DATA_KEY.is_match(&n.src) {
+                r.err(
+                    format!("{path}.src"),
+                    "image_src",
+                    "src is a key the app supplies a picture for: lowercase letters, digits and _, up to 16 chars. Links are not allowed.",
+                );
+            }
+            if let Some(w) = n.width {
+                range(r, &format!("{path}.width"), w, BOX.0, BOX.1);
+            }
+            if let Some(h) = n.height {
+                range(r, &format!("{path}.height"), h, BOX.0, BOX.1);
+            }
+            range(r, &format!("{path}.radius"), n.radius, 0, RADIUS_MAX);
+            range(r, &format!("{path}.blur"), n.blur, 0, BLUR_MAX);
+            color(r, format!("{path}.scrim"), n.scrim.as_deref());
+        }
+    }
+}
+
+/// A 0..1 literal or one numeric binding (progress values, grid progress).
+fn fraction(spec: &DotSpec, p: &str, value: &str, r: &mut Report) {
+    if let Some(lit) = kotlin_double(value.trim()) {
+        if !(0.0..=1.0).contains(&lit) {
+            r.err(p, "range", "Progress value must be between 0 and 1.");
+        }
+    } else if let Some(b) = bindings::single(value) {
+        match bindings::lookup(spec, &b) {
+            Some(d) if d.kind == Kind::Number => {
+                if b.field == "progress" && !countdown_has_from(spec, &b.namespace) {
+                    r.err(p, "binding", format!("{b} needs a from date on data source \"{}\".", b.namespace));
+                }
+            }
+            _ => r.err(
+                p,
+                "binding",
+                format!("{b} is not a numeric binding. Try {{{{battery.fraction}}}}, {{{{date.year_progress}}}} or a countdown's progress."),
+            ),
+        }
+    } else {
+        r.err(p, "value", "Use a number from 0 to 1 or one numeric binding.");
     }
 }
 

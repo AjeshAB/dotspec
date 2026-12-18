@@ -26,14 +26,14 @@ fn samples_are_valid_and_round_trip() {
         let again = dotspec::parse(&serde_json::to_string(&spec).unwrap()).unwrap();
         assert_eq!(spec, again, "{name} round trip");
     }
-    assert!(n >= 20, "expected at least 20 samples, found {n}");
+    assert!(n >= 31, "expected at least 31 samples, found {n}");
 }
 
 #[test]
 fn conformance_cases_fail_with_expected_code() {
     let text = std::fs::read_to_string(repo().join("conformance/invalid.json")).unwrap();
     let cases: Vec<serde_json::Value> = serde_json::from_str(&text).unwrap();
-    assert!(cases.len() >= 25);
+    assert!(cases.len() >= 45);
     let mut failures = Vec::new();
     for case in &cases {
         let name = case["name"].as_str().unwrap();
@@ -56,4 +56,27 @@ fn autofix_repairs_ranges() {
     let (fixed, fixes) = dotspec::autofix::fix(&spec);
     assert_eq!(fixes.len(), 4, "{fixes:?}");
     assert!(dotspec::validate(&fixed).is_valid(), "{:?}", dotspec::validate(&fixed).issues);
+}
+
+#[test]
+fn autofix_moves_v1_up_when_it_uses_v2() {
+    let json = r#"{"v":1,"size":"small","root":{"type":"column","children":[{"type":"icon","name":"play"}]}}"#;
+    let spec = dotspec::parse(json).unwrap();
+    assert!(!dotspec::validate(&spec).is_valid());
+    let (fixed, fixes) = dotspec::autofix::fix(&spec);
+    assert_eq!(fixed.v, 2);
+    assert_eq!(fixes, vec!["$.v set to 2".to_string()]);
+    assert!(dotspec::validate(&fixed).is_valid());
+}
+
+#[test]
+fn every_sample_names_the_lowest_version_it_needs() {
+    for e in std::fs::read_dir(repo().join("samples")).unwrap() {
+        let path = e.unwrap().path();
+        if path.extension().is_none_or(|x| x != "json") {
+            continue;
+        }
+        let spec = dotspec::parse(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(dotspec::versions::required(&spec), spec.v, "{}", path.display());
+    }
 }

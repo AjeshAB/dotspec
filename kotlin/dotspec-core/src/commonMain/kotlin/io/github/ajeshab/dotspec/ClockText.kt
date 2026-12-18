@@ -77,6 +77,13 @@ fun DotSpec.volatilities(): Set<Volatility> {
             is TextNode -> scan(node.value)
             is IconNode -> scan(node.name)
             is ProgressNode -> scan(node.value)
+            is GridNode -> node.progress?.let { scan(it) }
+            // Dot-matrix text is drawn, not a system clock view, so a time in it needs a redraw every minute.
+            is DotMatrixNode -> Templates.bindingsIn(node.value).forEach { b ->
+                Bindings.lookup(this, b)?.let { out += if (it.volatility == Volatility.CLOCK) Volatility.MINUTE else it.volatility }
+            }
+            // Analog clocks tick on their own on Android; on iOS a CLOCK spec gets a timeline entry per minute.
+            is ClockNode -> out += Volatility.CLOCK
             else -> Unit
         }
     }

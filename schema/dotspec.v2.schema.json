@@ -1,0 +1,1149 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/AjeshAB/dotspec/main/schema/dotspec.v2.schema.json",
+    "title": "DotSpec v2",
+    "type": "object",
+    "description": "A home-screen widget. Data only: a layout tree, a theme and whitelisted data sources.",
+    "properties": {
+        "v": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2,
+            "description": "DotSpec schema version: 1 or 2. Version 2 adds charts, grids, dot-matrix text, analog clocks, images, gradients, borders and more icons."
+        },
+        "size": {
+            "type": "string",
+            "enum": [
+                "small",
+                "medium",
+                "large"
+            ],
+            "description": "Widget size on the home screen: small 2x2, medium 4x2, large 4x4."
+        },
+        "theme": {
+            "$ref": "#/$defs/Theme"
+        },
+        "data": {
+            "type": "object",
+            "additionalProperties": {
+                "$ref": "#/$defs/DataSource"
+            },
+            "maxProperties": 4,
+            "description": "Named data sources. Keys are lowercase ids used in bindings, e.g. {\"onam\": {\"source\": \"countdown\", ...}} gives {{onam.days}}."
+        },
+        "root": {
+            "$ref": "#/$defs/Node"
+        }
+    },
+    "required": [
+        "size",
+        "root"
+    ],
+    "additionalProperties": false,
+    "$defs": {
+        "Theme": {
+            "type": "object",
+            "description": "Colours and font shared by the whole widget. Nodes refer to colours by token: bg, fg, accent, muted.",
+            "properties": {
+                "bg": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$"
+                },
+                "fg": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$"
+                },
+                "accent": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$"
+                },
+                "muted": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$"
+                },
+                "font": {
+                    "type": "string",
+                    "enum": [
+                        "sans",
+                        "serif",
+                        "mono",
+                        "condensed",
+                        "noto_sans_malayalam",
+                        "noto_sans_devanagari",
+                        "noto_sans_tamil"
+                    ]
+                },
+                "radius": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32
+                },
+                "pill": {
+                    "type": "boolean",
+                    "description": "v2: draw the whole widget fully rounded, so a small widget becomes a circle. iOS keeps the system widget shape."
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "DataSource": {
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/DataSource_clock"
+                },
+                {
+                    "$ref": "#/$defs/DataSource_countdown"
+                }
+            ]
+        },
+        "DataSource_clock": {
+            "type": "object",
+            "description": "A clock in another time zone. Bindings: hm, hm12, ampm, weekday_short, label.",
+            "properties": {
+                "source": {
+                    "const": "clock"
+                },
+                "tz": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "description": "IANA time zone id, e.g. Asia/Dubai."
+                },
+                "label": {
+                    "type": "string",
+                    "maxLength": 24
+                }
+            },
+            "required": [
+                "source",
+                "tz"
+            ],
+            "additionalProperties": false
+        },
+        "DataSource_countdown": {
+            "type": "object",
+            "description": "Days left until a date. Bindings: days, weeks, label, date, progress (needs from).",
+            "properties": {
+                "source": {
+                    "const": "countdown"
+                },
+                "to": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                    "description": "Target date, YYYY-MM-DD."
+                },
+                "from": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                    "description": "Optional start date, YYYY-MM-DD, used for progress."
+                },
+                "label": {
+                    "type": "string",
+                    "maxLength": 40
+                }
+            },
+            "required": [
+                "source",
+                "to"
+            ],
+            "additionalProperties": false
+        },
+        "Node": {
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/Node_chart"
+                },
+                {
+                    "$ref": "#/$defs/Node_clock"
+                },
+                {
+                    "$ref": "#/$defs/Node_column"
+                },
+                {
+                    "$ref": "#/$defs/Node_dotmatrix"
+                },
+                {
+                    "$ref": "#/$defs/Node_grid"
+                },
+                {
+                    "$ref": "#/$defs/Node_icon"
+                },
+                {
+                    "$ref": "#/$defs/Node_image"
+                },
+                {
+                    "$ref": "#/$defs/Node_progress"
+                },
+                {
+                    "$ref": "#/$defs/Node_row"
+                },
+                {
+                    "$ref": "#/$defs/Node_shape"
+                },
+                {
+                    "$ref": "#/$defs/Node_spacer"
+                },
+                {
+                    "$ref": "#/$defs/Node_stack"
+                },
+                {
+                    "$ref": "#/$defs/Node_text"
+                }
+            ]
+        },
+        "Node_chart": {
+            "type": "object",
+            "description": "v2: a bar, line or area chart of fixed values. Without width it fills the available width.",
+            "properties": {
+                "type": {
+                    "const": "chart"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "bar",
+                        "line",
+                        "area"
+                    ]
+                },
+                "values": {
+                    "type": "array",
+                    "items": {
+                        "type": "number"
+                    },
+                    "maxItems": 32,
+                    "description": "2 to 32 values, 0 or more. Bars grow from 0."
+                },
+                "max": {
+                    "type": "number",
+                    "description": "Top of the scale; defaults to the largest value."
+                },
+                "color": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "dim": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$",
+                    "description": "Bars that are not highlighted, when highlight is set."
+                },
+                "track": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$",
+                    "description": "Optional colour behind each bar, up to the top of the scale."
+                },
+                "highlight": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 31,
+                    "description": "Index of one bar or point to draw in color; the rest use dim."
+                },
+                "height": {
+                    "type": "integer",
+                    "minimum": 16,
+                    "maximum": 240
+                },
+                "width": {
+                    "type": "integer",
+                    "minimum": 16,
+                    "maximum": 360
+                },
+                "gap": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 12,
+                    "description": "Gap between bars."
+                },
+                "radius": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 16,
+                    "description": "Bar corner radius."
+                },
+                "thickness": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8,
+                    "description": "Line thickness for line and area."
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type",
+                "values"
+            ],
+            "additionalProperties": false
+        },
+        "Node_clock": {
+            "type": "object",
+            "description": "v2: a live analog clock. zone names a clock data source for another time zone.",
+            "properties": {
+                "type": {
+                    "const": "clock"
+                },
+                "size": {
+                    "type": "integer",
+                    "minimum": 32,
+                    "maximum": 240
+                },
+                "face": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$",
+                    "description": "Optional face colour."
+                },
+                "hands": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "accent": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$",
+                    "description": "Minute hand and centre dot."
+                },
+                "ticks": {
+                    "type": "string",
+                    "enum": [
+                        "none",
+                        "hours",
+                        "minutes"
+                    ]
+                },
+                "tickColor": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "zone": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{0,15}$"
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type"
+            ],
+            "additionalProperties": false
+        },
+        "Node_column": {
+            "type": "object",
+            "description": "Vertical stack of children. align: cross-axis (horizontal). arrange: main-axis (vertical).",
+            "properties": {
+                "type": {
+                    "const": "column"
+                },
+                "children": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Node"
+                    },
+                    "maxItems": 10
+                },
+                "padding": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32
+                },
+                "gap": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 24
+                },
+                "align": {
+                    "type": "string",
+                    "enum": [
+                        "start",
+                        "center",
+                        "end"
+                    ]
+                },
+                "arrange": {
+                    "type": "string",
+                    "enum": [
+                        "start",
+                        "center",
+                        "end"
+                    ]
+                },
+                "bg": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "radius": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32
+                },
+                "padTop": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32,
+                    "description": "v2: top padding, overrides padding."
+                },
+                "padBottom": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32,
+                    "description": "v2: bottom padding, overrides padding."
+                },
+                "padStart": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32,
+                    "description": "v2: start (left in LTR) padding, overrides padding."
+                },
+                "padEnd": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32,
+                    "description": "v2: end (right in LTR) padding, overrides padding."
+                },
+                "gradient": {
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/Gradient"
+                        }
+                    ],
+                    "description": "v2: background gradient, drawn instead of bg."
+                },
+                "border": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$",
+                    "description": "v2: border colour."
+                },
+                "borderWidth": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4,
+                    "description": "v2: border width, used with border."
+                },
+                "pill": {
+                    "type": "boolean",
+                    "description": "v2: fully rounded ends; a square box becomes a circle."
+                },
+                "width": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 360,
+                    "description": "v2: fixed width."
+                },
+                "height": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 360,
+                    "description": "v2: fixed height."
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type",
+                "children"
+            ],
+            "additionalProperties": false
+        },
+        "Gradient": {
+            "type": "object",
+            "description": "v2: a linear gradient. angle follows CSS: 0 runs bottom to top, 90 left to right, 180 top to bottom.",
+            "properties": {
+                "colors": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "maxItems": 3,
+                    "description": "2 or 3 colours: theme tokens or hex."
+                },
+                "angle": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 359
+                }
+            },
+            "required": [
+                "colors"
+            ],
+            "additionalProperties": false
+        },
+        "Node_dotmatrix": {
+            "type": "object",
+            "description": "v2: text drawn as a 5x7 dot-matrix display. Digits, A to Z (lowercase shows as uppercase), space and : . , - + / % ' ! ? # and the degree sign. Bindings allowed.",
+            "properties": {
+                "type": {
+                    "const": "dotmatrix"
+                },
+                "value": {
+                    "type": "string",
+                    "maxLength": 48
+                },
+                "dot": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "Dot diameter."
+                },
+                "gap": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 6,
+                    "description": "Space between dots."
+                },
+                "shape": {
+                    "type": "string",
+                    "enum": [
+                        "dot",
+                        "square"
+                    ]
+                },
+                "color": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "off": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$",
+                    "description": "Optional colour of unlit dots."
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type",
+                "value"
+            ],
+            "additionalProperties": false
+        },
+        "Node_grid": {
+            "type": "object",
+            "description": "v2: a grid of dots or squares: heatmaps, streaks, year progress. Use values (0 to 1 per cell, row by row) or progress (fills the first cells).",
+            "properties": {
+                "type": {
+                    "const": "grid"
+                },
+                "rows": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 16
+                },
+                "cols": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 32
+                },
+                "values": {
+                    "type": "array",
+                    "items": {
+                        "type": "number"
+                    },
+                    "maxItems": 400,
+                    "description": "Level of each cell from 0 to 1, row by row. Missing cells are 0."
+                },
+                "progress": {
+                    "type": "string",
+                    "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?|\\{\\{ *[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]* *\\}\\})$",
+                    "description": "Fraction of cells to fill from the first one: a number from 0 to 1 or a numeric binding like {{date.year_progress}}."
+                },
+                "cell": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 32
+                },
+                "gap": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 12
+                },
+                "shape": {
+                    "type": "string",
+                    "enum": [
+                        "dot",
+                        "square"
+                    ]
+                },
+                "color": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "track": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$",
+                    "description": "Colour of empty cells."
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type",
+                "rows",
+                "cols"
+            ],
+            "additionalProperties": false
+        },
+        "Node_icon": {
+            "type": "object",
+            "description": "An icon from the bundled set, or {{weather.icon}}. v2 adds more icons.",
+            "properties": {
+                "type": {
+                    "const": "icon"
+                },
+                "name": {
+                    "type": "string",
+                    "pattern": "^([a-z_]+|\\{\\{ *[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]* *\\}\\})$"
+                },
+                "size": {
+                    "type": "integer",
+                    "minimum": 12,
+                    "maximum": 64
+                },
+                "color": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type",
+                "name"
+            ],
+            "additionalProperties": false
+        },
+        "Node_image": {
+            "type": "object",
+            "description": "v2: a picture the host app supplies under the key src (never a URL). Shows a muted box until the host has it.",
+            "properties": {
+                "type": {
+                    "const": "image"
+                },
+                "src": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{0,15}$"
+                },
+                "width": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 360
+                },
+                "height": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 360
+                },
+                "fit": {
+                    "type": "string",
+                    "enum": [
+                        "cover",
+                        "contain"
+                    ]
+                },
+                "radius": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32
+                },
+                "pill": {
+                    "type": "boolean",
+                    "description": "Fully rounded: a square image becomes a circle (avatars)."
+                },
+                "scrim": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$",
+                    "description": "Colour laid over the picture, usually with alpha like #00000066, so text on top stays readable."
+                },
+                "blur": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 24
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type",
+                "src"
+            ],
+            "additionalProperties": false
+        },
+        "Node_progress": {
+            "type": "object",
+            "description": "A bar, ring or arc (v2). value is a number from 0 to 1, or a numeric binding such as {{battery.fraction}}.",
+            "properties": {
+                "type": {
+                    "const": "progress"
+                },
+                "value": {
+                    "type": "string",
+                    "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?|\\{\\{ *[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]* *\\}\\})$"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "bar",
+                        "ring",
+                        "arc"
+                    ]
+                },
+                "color": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "track": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "size": {
+                    "type": "integer",
+                    "minimum": 16,
+                    "maximum": 160,
+                    "description": "Ring diameter."
+                },
+                "thickness": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 16
+                },
+                "segments": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 60,
+                    "description": "v2: split into this many segments; 0 draws one continuous piece."
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type",
+                "value"
+            ],
+            "additionalProperties": false
+        },
+        "Node_row": {
+            "type": "object",
+            "description": "Horizontal stack of children. align: cross-axis (vertical). arrange: main-axis (horizontal).",
+            "properties": {
+                "type": {
+                    "const": "row"
+                },
+                "children": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Node"
+                    },
+                    "maxItems": 10
+                },
+                "padding": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32
+                },
+                "gap": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 24
+                },
+                "align": {
+                    "type": "string",
+                    "enum": [
+                        "start",
+                        "center",
+                        "end"
+                    ]
+                },
+                "arrange": {
+                    "type": "string",
+                    "enum": [
+                        "start",
+                        "center",
+                        "end"
+                    ]
+                },
+                "bg": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "radius": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32
+                },
+                "padTop": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32,
+                    "description": "v2: top padding, overrides padding."
+                },
+                "padBottom": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32,
+                    "description": "v2: bottom padding, overrides padding."
+                },
+                "padStart": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32,
+                    "description": "v2: start (left in LTR) padding, overrides padding."
+                },
+                "padEnd": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32,
+                    "description": "v2: end (right in LTR) padding, overrides padding."
+                },
+                "gradient": {
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/Gradient"
+                        }
+                    ],
+                    "description": "v2: background gradient, drawn instead of bg."
+                },
+                "border": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$",
+                    "description": "v2: border colour."
+                },
+                "borderWidth": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4,
+                    "description": "v2: border width, used with border."
+                },
+                "pill": {
+                    "type": "boolean",
+                    "description": "v2: fully rounded ends; a square box becomes a circle."
+                },
+                "width": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 360,
+                    "description": "v2: fixed width."
+                },
+                "height": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 360,
+                    "description": "v2: fixed height."
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type",
+                "children"
+            ],
+            "additionalProperties": false
+        },
+        "Node_shape": {
+            "type": "object",
+            "description": "A dot, line or rounded rectangle. size is the dot diameter or line thickness.",
+            "properties": {
+                "type": {
+                    "const": "shape"
+                },
+                "shape": {
+                    "type": "string",
+                    "enum": [
+                        "dot",
+                        "line",
+                        "rect"
+                    ]
+                },
+                "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 64
+                },
+                "width": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 320
+                },
+                "height": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 320
+                },
+                "color": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "radius": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type"
+            ],
+            "additionalProperties": false
+        },
+        "Node_spacer": {
+            "type": "object",
+            "description": "Empty space. Without size it grows to fill the remaining space.",
+            "properties": {
+                "type": {
+                    "const": "spacer"
+                },
+                "size": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 48
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type"
+            ],
+            "additionalProperties": false
+        },
+        "Node_stack": {
+            "type": "object",
+            "description": "Children drawn on top of each other, first child at the back.",
+            "properties": {
+                "type": {
+                    "const": "stack"
+                },
+                "children": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Node"
+                    },
+                    "maxItems": 10
+                },
+                "padding": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32
+                },
+                "align": {
+                    "type": "string",
+                    "enum": [
+                        "top_start",
+                        "top",
+                        "top_end",
+                        "start",
+                        "center",
+                        "end",
+                        "bottom_start",
+                        "bottom",
+                        "bottom_end"
+                    ]
+                },
+                "bg": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "radius": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32
+                },
+                "padTop": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32,
+                    "description": "v2: top padding, overrides padding."
+                },
+                "padBottom": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32,
+                    "description": "v2: bottom padding, overrides padding."
+                },
+                "padStart": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32,
+                    "description": "v2: start (left in LTR) padding, overrides padding."
+                },
+                "padEnd": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32,
+                    "description": "v2: end (right in LTR) padding, overrides padding."
+                },
+                "gradient": {
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/Gradient"
+                        }
+                    ],
+                    "description": "v2: background gradient, drawn instead of bg."
+                },
+                "border": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$",
+                    "description": "v2: border colour."
+                },
+                "borderWidth": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4,
+                    "description": "v2: border width, used with border."
+                },
+                "pill": {
+                    "type": "boolean",
+                    "description": "v2: fully rounded ends; a square box becomes a circle."
+                },
+                "width": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 360,
+                    "description": "v2: fixed width."
+                },
+                "height": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 360,
+                    "description": "v2: fixed height."
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type",
+                "children"
+            ],
+            "additionalProperties": false
+        },
+        "Node_text": {
+            "type": "object",
+            "description": "Text. value may contain bindings like {{time.hm}} or {{onam.days}}.",
+            "properties": {
+                "type": {
+                    "const": "text"
+                },
+                "value": {
+                    "type": "string",
+                    "maxLength": 120
+                },
+                "style": {
+                    "type": "string",
+                    "enum": [
+                        "display",
+                        "headline",
+                        "title",
+                        "body",
+                        "caption",
+                        "label"
+                    ]
+                },
+                "color": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "align": {
+                    "type": "string",
+                    "enum": [
+                        "start",
+                        "center",
+                        "end"
+                    ]
+                },
+                "maxLines": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4
+                },
+                "font": {
+                    "type": "string",
+                    "enum": [
+                        "sans",
+                        "serif",
+                        "mono",
+                        "condensed",
+                        "noto_sans_malayalam",
+                        "noto_sans_devanagari",
+                        "noto_sans_tamil"
+                    ]
+                },
+                "weight": {
+                    "type": "string",
+                    "enum": [
+                        "thin",
+                        "light",
+                        "regular",
+                        "medium",
+                        "semibold",
+                        "bold",
+                        "black"
+                    ],
+                    "description": "v2: font weight, overrides the style's weight."
+                },
+                "size": {
+                    "type": "integer",
+                    "minimum": 8,
+                    "maximum": 120,
+                    "description": "v2: font size, overrides the style's size."
+                },
+                "strike": {
+                    "type": "boolean",
+                    "description": "v2: strike through, e.g. a done checklist item."
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type",
+                "value"
+            ],
+            "additionalProperties": false
+        }
+    }
+}

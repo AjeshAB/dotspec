@@ -644,7 +644,7 @@
   "name": "wrong version",
   "expect": "version",
   "spec": {
-   "v": 2,
+   "v": 9,
    "size": "small",
    "root": {
     "type": "column",
@@ -698,6 +698,345 @@
   "spec": {
    "v": 1,
    "size": "small"
+  }
+ },
+ {
+  "name": "v2 node in a v1 spec",
+  "expect": "version",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "chart",
+      "values": [
+       1,
+       2,
+       3
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "v2 field in a v1 spec",
+  "expect": "version",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "Hi",
+      "weight": "bold"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "v2 icon in a v1 spec",
+  "expect": "version",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "icon",
+      "name": "play"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "chart with one value",
+  "expect": "values",
+  "spec": {
+   "v": 2,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "chart",
+      "values": [
+       4
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "negative chart value",
+  "expect": "range",
+  "spec": {
+   "v": 2,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "chart",
+      "values": [
+       3,
+       -1,
+       2
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "chart highlight past the end",
+  "expect": "range",
+  "spec": {
+   "v": 2,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "chart",
+      "values": [
+       3,
+       1,
+       2
+      ],
+      "highlight": 5
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "grid with too many cells",
+  "expect": "cells",
+  "spec": {
+   "v": 2,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "grid",
+      "rows": 16,
+      "cols": 32
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "grid with values and progress",
+  "expect": "grid",
+  "spec": {
+   "v": 2,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "grid",
+      "rows": 2,
+      "cols": 2,
+      "values": [
+       1,
+       0
+      ],
+      "progress": "0.5"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "grid value above 1",
+  "expect": "range",
+  "spec": {
+   "v": 2,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "grid",
+      "rows": 1,
+      "cols": 3,
+      "values": [
+       0.5,
+       2,
+       0
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "dotmatrix character without a glyph",
+  "expect": "glyph",
+  "spec": {
+   "v": 2,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "dotmatrix",
+      "value": "12@3"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "clock zone that is not a clock source",
+  "expect": "zone",
+  "spec": {
+   "v": 2,
+   "size": "small",
+   "data": {
+    "onam": {
+     "source": "countdown",
+     "to": "2027-08-26"
+    }
+   },
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "clock",
+      "zone": "onam"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "image src that is a link",
+  "expect": "image_src",
+  "spec": {
+   "v": 2,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "image",
+      "src": "https://example.com/a.png"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "gradient with one colour",
+  "expect": "gradient",
+  "spec": {
+   "v": 2,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "Hi"
+     }
+    ],
+    "gradient": {
+     "colors": [
+      "#FF0000"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "bad gradient colour",
+  "expect": "color",
+  "spec": {
+   "v": 2,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "Hi"
+     }
+    ],
+    "gradient": {
+     "colors": [
+      "#FF0000",
+      "red"
+     ]
+    }
+   }
+  }
+ },
+ {
+  "name": "border width out of range",
+  "expect": "range",
+  "spec": {
+   "v": 2,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "Hi"
+     }
+    ],
+    "border": "fg",
+    "borderWidth": 9
+   }
+  }
+ },
+ {
+  "name": "text size out of range",
+  "expect": "range",
+  "spec": {
+   "v": 2,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "Hi",
+      "size": 400
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "too many progress segments",
+  "expect": "range",
+  "spec": {
+   "v": 2,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "progress",
+      "value": "0.5",
+      "segments": 99
+     }
+    ]
+   }
   }
  }
 ]

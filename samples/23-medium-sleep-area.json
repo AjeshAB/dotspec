@@ -1,0 +1,26 @@
+{
+  "v": 2,
+  "size": "medium",
+  "theme": { "bg": "#14121F", "fg": "#F2F0FF", "accent": "#8B7CF6", "muted": "#6E6A86", "radius": 24 },
+  "root": {
+    "type": "column", "padding": 16, "gap": 6,
+    "children": [
+      { "type": "row", "gap": 6, "align": "center", "fill": true, "children": [
+        { "type": "icon", "name": "bed", "size": 16, "color": "accent" },
+        { "type": "text", "value": "Sleep this week", "style": "caption", "color": "muted", "maxLines": 1 },
+        { "type": "spacer" },
+        { "type": "text", "value": "7h 12m avg", "style": "caption", "weight": "semibold", "maxLines": 1 }
+      ]},
+      { "type": "chart", "kind": "area", "values": [6.5, 7.2, 5.8, 8.1, 7.4, 6.9, 7.7], "max": 9, "height": 62, "thickness": 2 },
+      { "type": "row", "fill": true, "children": [
+        { "type": "text", "value": "M", "style": "caption", "color": "muted", "align": "center", "grow": true, "maxLines": 1 },
+        { "type": "text", "value": "T", "style": "caption", "color": "muted", "align": "center", "grow": true, "maxLines": 1 },
+        { "type": "text", "value": "W", "style": "caption", "color": "muted", "align": "center", "grow": true, "maxLines": 1 },
+        { "type": "text", "value": "T", "style": "caption", "color": "muted", "align": "center", "grow": true, "maxLines": 1 },
+        { "type": "text", "value": "F", "style": "caption", "color": "muted", "align": "center", "grow": true, "maxLines": 1 },
+        { "type": "text", "value": "S", "style": "caption", "color": "muted", "align": "center", "grow": true, "maxLines": 1 },
+        { "type": "text", "value": "S", "style": "caption", "color": "muted", "align": "center", "grow": true, "maxLines": 1 }
+      ]}
+    ]
+  }
+}

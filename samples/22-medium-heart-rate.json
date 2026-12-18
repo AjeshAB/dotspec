@@ -1,0 +1,21 @@
+{
+  "v": 2,
+  "size": "medium",
+  "theme": { "bg": "#111111", "fg": "#FFFFFF", "accent": "#FF5A36", "muted": "#3A3A3A", "radius": 24 },
+  "root": {
+    "type": "column", "padding": 16, "gap": 6,
+    "children": [
+      { "type": "row", "gap": 6, "align": "center", "fill": true, "children": [
+        { "type": "icon", "name": "heart", "size": 16, "color": "accent" },
+        { "type": "text", "value": "Heart rate", "style": "caption", "color": "#A3A3A3", "maxLines": 1 },
+        { "type": "spacer" },
+        { "type": "text", "value": "Today", "style": "caption", "color": "#A3A3A3", "maxLines": 1 }
+      ]},
+      { "type": "row", "gap": 4, "align": "end", "children": [
+        { "type": "text", "value": "72", "size": 32, "weight": "bold", "maxLines": 1 },
+        { "type": "text", "value": "bpm", "style": "caption", "color": "#A3A3A3", "maxLines": 1 }
+      ]},
+      { "type": "chart", "kind": "bar", "values": [58, 62, 66, 71, 92, 84, 76, 72, 69, 74, 80, 72, 68, 64, 70, 75], "highlight": 4, "height": 44, "gap": 4, "radius": 3 }
+    ]
+  }
+}
