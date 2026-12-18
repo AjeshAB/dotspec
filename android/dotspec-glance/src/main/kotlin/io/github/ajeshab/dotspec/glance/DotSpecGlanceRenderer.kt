@@ -165,7 +165,7 @@ class DotSpecGlanceRenderer(
             return
         }
         val bw = node.borderWidth
-        val fills = node === spec.root || node.fill || node.grow
+        val fills = (node as Node).let { it === spec.root || it.fill || it.grow }
         var inner: GlanceModifier = GlanceModifier
         if (fills || node.width != null) inner = inner.fillMaxWidth()
         if (fills || node.height != null) inner = inner.fillMaxHeight()
