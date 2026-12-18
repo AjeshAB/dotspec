@@ -194,6 +194,12 @@ public enum DotSpecAutoFix {
                 clamp(&n, "gap", "\(p).gap", 0...Limits.dotGapMax)
             case "clock":
                 clamp(&n, "size", "\(p).size", Limits.clock)
+            case "game":
+                clamp(&n, "cols", "\(p).cols", Limits.gameCols)
+                clamp(&n, "rows", "\(p).rows", Limits.gameRows)
+                clamp(&n, "cell", "\(p).cell", Limits.cell)
+                clamp(&n, "gap", "\(p).gap", 0...Limits.cellGapMax)
+                clamp(&n, "speed", "\(p).speed", Limits.gameSpeed)
             case "image":
                 clamp(&n, "width", "\(p).width", Limits.box)
                 clamp(&n, "height", "\(p).height", Limits.box)

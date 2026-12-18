@@ -98,6 +98,9 @@ public enum DotSpecValidator {
             let more = spec.v < 2 && count <= Limits.maxNodesV2 ? " DotSpec v2 allows \(Limits.maxNodesV2)." : ""
             err("$.root", "node_count", "Too many nodes (\(count)); the limit is \(maxNodes).\(more)")
         }
+        var games = 0
+        spec.root.walk { node, _ in if case .game = node { games += 1 } }
+        if games > Limits.maxGames { err("$.root", "games", "A widget can have only one game node (found \(games)).") }
         if maxDepth > Limits.maxDepth { err("$.root", "depth", "Tree is \(maxDepth) levels deep; the limit is \(Limits.maxDepth).") }
         return ValidationResult(issues: issues)
     }
@@ -233,6 +236,15 @@ public enum DotSpecValidator {
                     err("\(path).zone", "zone", "zone must name a clock data source, e.g. {\"dubai\": {\"source\": \"clock\", \"tz\": \"Asia/Dubai\"}}.")
                 }
             }
+        case .game(let n):
+            range(&issues, "\(path).cols", n.cols, Limits.gameCols)
+            range(&issues, "\(path).rows", n.rows, Limits.gameRows)
+            range(&issues, "\(path).cell", n.cell, Limits.cell)
+            range(&issues, "\(path).gap", n.gap, 0...Limits.cellGapMax)
+            range(&issues, "\(path).speed", n.speed, Limits.gameSpeed)
+            color("\(path).color", n.color)
+            color("\(path).target", n.target)
+            color("\(path).track", n.track)
         case .image(let n):
             if !matches(dataKey, n.src) {
                 err("\(path).src", "image_src", "src is a key the app supplies a picture for: lowercase letters, digits and _, up to 16 chars. Links are not allowed.")

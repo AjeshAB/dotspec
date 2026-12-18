@@ -4,6 +4,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -23,7 +26,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -43,6 +50,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -66,6 +74,12 @@ import io.github.ajeshab.dotspec.DotMatrixFont
 import io.github.ajeshab.dotspec.DotMatrixNode
 import io.github.ajeshab.dotspec.DotSpec
 import io.github.ajeshab.dotspec.FontToken
+import io.github.ajeshab.dotspec.GameCellKind
+import io.github.ajeshab.dotspec.GameKind
+import io.github.ajeshab.dotspec.GameMove
+import io.github.ajeshab.dotspec.GameNode
+import io.github.ajeshab.dotspec.GameState
+import io.github.ajeshab.dotspec.Games
 import io.github.ajeshab.dotspec.Geometry
 import io.github.ajeshab.dotspec.GridNode
 import io.github.ajeshab.dotspec.IconNode
@@ -84,6 +98,9 @@ import io.github.ajeshab.dotspec.TextNode
 import io.github.ajeshab.dotspec.TextStyleToken
 import io.github.ajeshab.dotspec.TickKind
 import io.github.ajeshab.dotspec.insets
+import kotlinx.coroutines.delay
+import kotlin.math.abs
+import kotlin.random.Random
 
 /**
  * In-app preview of a DotSpec with Compose Multiplatform, for galleries, editors and feeds
@@ -95,6 +112,10 @@ import io.github.ajeshab.dotspec.insets
  * [cellDp] is the size of one home-screen cell: small is 2x2 cells, medium 4x2, large 4x4.
  * [images] supplies the picture for each image node's src key; return null to show the
  * muted placeholder (DotSpec never loads pictures from the network itself).
+ *
+ * A game node (v2) shows [game] when it belongs to the node, or a fresh game. With
+ * [interactive] set the game plays in real time: tap the board to start, swipe or use the
+ * buttons to steer (snake), and tap the board or the fire button to shoot (shooter).
  */
 @Composable
 fun DotSpecPreview(
@@ -103,9 +124,11 @@ fun DotSpecPreview(
     modifier: Modifier = Modifier,
     cellDp: Int = 76,
     images: (String) -> ImageBitmap? = { null },
+    interactive: Boolean = false,
+    game: GameState? = null,
 ) {
     val resolver = remember(spec, device) { BindingResolver(spec, device) }
-    val scope = PreviewScope(spec, resolver, images)
+    val scope = PreviewScope(spec, resolver, images, interactive, game)
     val shape = if (spec.theme.pill) RoundedCornerShape(50) else RoundedCornerShape(spec.theme.radius.dp)
     Box(
         modifier = modifier
@@ -121,6 +144,8 @@ private class PreviewScope(
     val spec: DotSpec,
     val resolver: BindingResolver,
     val images: (String) -> ImageBitmap?,
+    val interactive: Boolean = false,
+    val game: GameState? = null,
 ) {
 
     fun color(token: String) = Color(Colors.argb(token, spec.theme).toInt())
@@ -157,6 +182,7 @@ private class PreviewScope(
             is GridNode -> GridView(node, outer)
             is DotMatrixNode -> DotMatrixView(node, outer)
             is ClockNode -> ClockView(node, outer)
+            is GameNode -> GameView(node, outer)
             is ImageNode -> ImageView(node, outer)
         }
     }
@@ -390,6 +416,107 @@ private class PreviewScope(
         }
     }
 
+    @Composable
+    private fun GameView(node: GameNode, outer: Modifier) {
+        var state by remember(node) {
+            mutableStateOf(game?.takeIf { Games.matches(it, node) } ?: Games.start(node, if (interactive) Random.nextLong() else 1L))
+        }
+        var playing by remember(node) { mutableStateOf(false) }
+        if (interactive) {
+            LaunchedEffect(node, playing) {
+                while (playing) {
+                    delay(Games.tickMillis(node.speed))
+                    state = Games.tick(state)
+                    if (state.over) playing = false
+                }
+            }
+        }
+        fun press(move: GameMove) {
+            if (!interactive) return
+            state = Games.steer(state, move)
+            playing = true
+        }
+        val (w, h) = Games.boardSize(node)
+        val cells = Games.cells(state)
+        val main = color(node.color)
+        val target = color(node.target)
+        val track = color(node.track)
+        val fg = color(spec.theme.fg)
+        var board = Modifier.size(w.dp, h.dp)
+        if (interactive) {
+            board = board
+                .pointerInput(node) {
+                    detectTapGestures { press(if (node.kind == GameKind.SHOOTER && playing) GameMove.FIRE else GameMove.WAIT) }
+                }
+                .pointerInput(node) {
+                    var dx = 0f
+                    var dy = 0f
+                    detectDragGestures(
+                        onDragStart = { dx = 0f; dy = 0f },
+                        onDragEnd = {
+                            val move = when {
+                                abs(dx) < 12f && abs(dy) < 12f -> null
+                                abs(dx) > abs(dy) -> if (dx > 0) GameMove.RIGHT else GameMove.LEFT
+                                node.kind == GameKind.SNAKE -> if (dy > 0) GameMove.DOWN else GameMove.UP
+                                else -> GameMove.FIRE
+                            }
+                            move?.let { press(it) }
+                        },
+                    ) { change, amount ->
+                        change.consume()
+                        dx += amount.x
+                        dy += amount.y
+                    }
+                }
+        }
+        Column(outer, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box(board, contentAlignment = Alignment.Center) {
+                Canvas(Modifier.size(w.dp, h.dp)) {
+                    val cell = node.cell.dp.toPx()
+                    val step = (node.cell + node.gap).dp.toPx()
+                    for (r in 0 until state.rows) for (c in 0 until state.cols) {
+                        val fill = when (cells[r * state.cols + c]) {
+                            GameCellKind.HEAD -> main
+                            GameCellKind.BODY -> main.copy(alpha = main.alpha * 0.6f)
+                            GameCellKind.TARGET -> target
+                            GameCellKind.SHOT -> main
+                            else -> track
+                        }
+                        cellAt(node.shape, fill, Offset(c * step, r * step), cell, cell / 4)
+                    }
+                }
+                if (interactive && !playing) {
+                    BasicText(
+                        if (state.over) "OVER ${state.score} - TAP" else "TAP TO PLAY",
+                        Modifier.clip(RoundedCornerShape(4.dp)).background(color(spec.theme.bg).copy(alpha = 0.8f)).padding(horizontal = 4.dp, vertical = 2.dp),
+                        style = TextStyle(color = fg, fontSize = 10.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
+                    )
+                }
+            }
+            if (node.controls) {
+                Row(
+                    Modifier.height(GAME_CONTROLS_DP.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    BasicText(
+                        Games.status(state),
+                        Modifier.padding(end = 4.dp),
+                        style = TextStyle(color = fg, fontSize = 11.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                    )
+                    Games.moves(node.kind).forEach { move ->
+                        var button = Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(track)
+                        if (interactive) button = button.clickable { press(move) }
+                        Box(button, contentAlignment = Alignment.Center) {
+                            BasicText(Games.glyph(move), style = TextStyle(color = fg, fontSize = 13.sp, fontWeight = FontWeight.Bold))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private fun DrawScope.cellAt(shape: CellShape, fill: Color, topLeft: Offset, side: Float, corner: Float) {
         when (shape) {
             CellShape.DOT -> drawCircle(fill, side / 2, Offset(topLeft.x + side / 2, topLeft.y + side / 2))
@@ -496,3 +623,5 @@ private class PreviewScope(
         else -> FontFamily.SansSerif
     }
 }
+
+private const val GAME_CONTROLS_DP = 28

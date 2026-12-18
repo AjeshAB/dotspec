@@ -13,21 +13,43 @@ import SwiftUI
 /// Image nodes (v2) show the picture `images` returns for their `src` key, or a muted box
 /// when it returns nil. Widgets should pass pictures they have already saved; never load
 /// from the network while rendering.
+///
+/// A game node (v2) shows `game` when it belongs to the node, or a fresh game. With
+/// `interactive` set it plays in real time: tap the board to start, swipe or use the buttons
+/// to steer the snake, tap the board or the fire button to shoot. In a widget, pass
+/// `gameButton` to wrap each button's label, for example in `Button(intent:)`, so a tap
+/// steps the saved game (iOS 17 and later).
 public struct DotSpecView: View {
     let spec: DotSpec
     let resolver: BindingResolver
     let drawsBackground: Bool
     let images: (String) -> Image?
+    let interactive: Bool
+    let game: GameState?
+    let gameButton: ((GameMove, AnyView) -> AnyView)?
 
-    public init(spec: DotSpec, device: DeviceSnapshot, drawsBackground: Bool = false, images: @escaping (String) -> Image? = { _ in nil }) {
+    public init(
+        spec: DotSpec,
+        device: DeviceSnapshot,
+        drawsBackground: Bool = false,
+        images: @escaping (String) -> Image? = { _ in nil },
+        interactive: Bool = false,
+        game: GameState? = nil,
+        gameButton: ((GameMove, AnyView) -> AnyView)? = nil
+    ) {
         self.spec = spec
         self.resolver = BindingResolver(spec: spec, device: device)
         self.drawsBackground = drawsBackground
         self.images = images
+        self.interactive = interactive
+        self.game = game
+        self.gameButton = gameButton
     }
 
     public var body: some View {
-        let content = NodeView(node: spec.root, ctx: RenderContext(spec: spec, resolver: resolver, images: images))
+        let ctx = RenderContext(spec: spec, resolver: resolver, images: images,
+                                interactive: interactive, game: game, gameButton: gameButton)
+        let content = NodeView(node: spec.root, ctx: ctx)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         if drawsBackground {
             content
@@ -70,6 +92,9 @@ struct RenderContext {
     let spec: DotSpec
     let resolver: BindingResolver
     var images: (String) -> Image? = { _ in nil }
+    var interactive = false
+    var game: GameState?
+    var gameButton: ((GameMove, AnyView) -> AnyView)?
     func color(_ token: String) -> Color { Color(dot: token, spec.theme) }
 }
 
@@ -98,6 +123,12 @@ struct NodeView: View {
         case .grid(let g): GridNodeView(node: g, ctx: ctx)
         case .dotmatrix(let d): DotMatrixNodeView(node: d, ctx: ctx)
         case .clock(let c): ClockNodeView(node: c, ctx: ctx)
+        case .game(let g):
+            if ctx.interactive {
+                PlayableGameView(node: g, ctx: ctx)
+            } else {
+                GameBoardView(node: g, ctx: ctx, state: ctx.game.flatMap { Games.matches($0, g) ? $0 : nil } ?? Games.start(g))
+            }
         case .image(let i): ImageNodeView(node: i, ctx: ctx)
         }
     }

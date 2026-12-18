@@ -30,6 +30,7 @@ fn visit(node: &Node, path: &str, out: &mut Vec<Feature>) {
         Node::Grid(_) => out.push(whole("grid nodes")),
         Node::Dotmatrix(_) => out.push(whole("dotmatrix nodes")),
         Node::Clock(_) => out.push(whole("clock nodes")),
+        Node::Game(_) => out.push(whole("game nodes")),
         Node::Image(_) => out.push(whole("image nodes")),
         Node::Text(n) => {
             if n.weight.is_some() {

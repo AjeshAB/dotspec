@@ -162,6 +162,9 @@
                     "$ref": "#/$defs/Node_dotmatrix"
                 },
                 {
+                    "$ref": "#/$defs/Node_game"
+                },
+                {
                     "$ref": "#/$defs/Node_grid"
                 },
                 {
@@ -525,6 +528,87 @@
             "required": [
                 "type",
                 "value"
+            ],
+            "additionalProperties": false
+        },
+        "Node_game": {
+            "type": "object",
+            "description": "v2: a small game on a dot board: snake or a space shooter, with its score and buttons under the board. Apps run it in real time; home-screen widgets move one step per button tap where the platform allows taps (Android, iOS 17). At most one per widget.",
+            "properties": {
+                "type": {
+                    "const": "game"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "snake",
+                        "shooter"
+                    ]
+                },
+                "cols": {
+                    "type": "integer",
+                    "minimum": 6,
+                    "maximum": 24,
+                    "description": "Board width in cells."
+                },
+                "rows": {
+                    "type": "integer",
+                    "minimum": 5,
+                    "maximum": 16,
+                    "description": "Board height in cells."
+                },
+                "cell": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 32
+                },
+                "gap": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 12
+                },
+                "shape": {
+                    "type": "string",
+                    "enum": [
+                        "dot",
+                        "square"
+                    ]
+                },
+                "color": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$",
+                    "description": "The snake, or the ship and its shots."
+                },
+                "target": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$",
+                    "description": "Food, or enemies."
+                },
+                "track": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$",
+                    "description": "Colour of empty cells."
+                },
+                "speed": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10,
+                    "description": "How fast the game runs in apps, 1 (slow) to 10."
+                },
+                "controls": {
+                    "type": "boolean",
+                    "description": "Show the score and buttons under the board."
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type",
+                "kind"
             ],
             "additionalProperties": false
         },

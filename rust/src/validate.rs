@@ -58,6 +58,10 @@ pub mod limits {
     pub const DOT_GAP_MAX: i32 = 6;
     pub const CLOCK: (i32, i32) = (32, 240);
     pub const BLUR_MAX: i32 = 24;
+    pub const GAME_COLS: (i32, i32) = (6, 24);
+    pub const GAME_ROWS: (i32, i32) = (5, 16);
+    pub const GAME_SPEED: (i32, i32) = (1, 10);
+    pub const MAX_GAMES: usize = 1;
 }
 use limits::*;
 
@@ -228,6 +232,10 @@ pub fn validate(spec: &DotSpec) -> Report {
         let more = if spec.v < 2 && count <= MAX_NODES_V2 { format!(" DotSpec v2 allows {MAX_NODES_V2}.") } else { String::new() };
         r.err("$.root", "node_count", format!("Too many nodes ({count}); the limit is {max}.{more}"));
     }
+    let games = count_games(&spec.root);
+    if games > MAX_GAMES {
+        r.err("$.root", "games", format!("A widget can have only one game node (found {games})."));
+    }
     if max_depth > MAX_DEPTH {
         r.err("$.root", "depth", format!("Tree is {max_depth} levels deep; the limit is {MAX_DEPTH}."));
     }
@@ -243,6 +251,11 @@ fn visit(spec: &DotSpec, node: &Node, path: String, depth: usize, count: &mut us
             visit(spec, child, format!("{path}.children[{i}]"), depth + 1, count, max_depth, r);
         }
     }
+}
+
+fn count_games(node: &Node) -> usize {
+    let own = usize::from(matches!(node, Node::Game(_)));
+    own + node.container().map_or(0, |c| c.children.iter().map(count_games).sum())
 }
 
 fn color(r: &mut Report, p: String, v: Option<&str>) {
@@ -440,6 +453,16 @@ fn check_node(spec: &DotSpec, node: &Node, path: &str, r: &mut Report) {
                     );
                 }
             }
+        }
+        Node::Game(n) => {
+            range(r, &format!("{path}.cols"), n.cols, GAME_COLS.0, GAME_COLS.1);
+            range(r, &format!("{path}.rows"), n.rows, GAME_ROWS.0, GAME_ROWS.1);
+            range(r, &format!("{path}.cell"), n.cell, CELL.0, CELL.1);
+            range(r, &format!("{path}.gap"), n.gap, 0, CELL_GAP_MAX);
+            range(r, &format!("{path}.speed"), n.speed, GAME_SPEED.0, GAME_SPEED.1);
+            color(r, format!("{path}.color"), Some(&n.color));
+            color(r, format!("{path}.target"), Some(&n.target));
+            color(r, format!("{path}.track"), Some(&n.track));
         }
         Node::Image(n) => {
             if !DATA_KEY.is_match(&n.src) {

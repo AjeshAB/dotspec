@@ -151,6 +151,13 @@ object DotSpecAutoFix {
                 gap = clamp("$p.gap", n.gap, 0, Limits.DOT_GAP_MAX),
             )
             is ClockNode -> n.copy(size = clamp("$p.size", n.size, Limits.CLOCK_MIN, Limits.CLOCK_MAX))
+            is GameNode -> n.copy(
+                cols = clamp("$p.cols", n.cols, Limits.GAME_COLS_MIN, Limits.GAME_COLS_MAX),
+                rows = clamp("$p.rows", n.rows, Limits.GAME_ROWS_MIN, Limits.GAME_ROWS_MAX),
+                cell = clamp("$p.cell", n.cell, Limits.CELL_MIN, Limits.CELL_MAX),
+                gap = clamp("$p.gap", n.gap, 0, Limits.CELL_GAP_MAX),
+                speed = clamp("$p.speed", n.speed, Limits.GAME_SPEED_MIN, Limits.GAME_SPEED_MAX),
+            )
             is ImageNode -> n.copy(
                 width = clampN("$p.width", n.width, Limits.BOX_MIN, Limits.BOX_MAX),
                 height = clampN("$p.height", n.height, Limits.BOX_MIN, Limits.BOX_MAX),

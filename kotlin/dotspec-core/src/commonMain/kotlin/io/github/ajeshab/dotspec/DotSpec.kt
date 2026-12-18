@@ -122,6 +122,13 @@ enum class CellShape {
     @SerialName("square") SQUARE,
 }
 
+/** v2: the games a game node can play. */
+@Serializable
+enum class GameKind {
+    @SerialName("snake") SNAKE,
+    @SerialName("shooter") SHOOTER,
+}
+
 /** v2: analog clock tick marks. */
 @Serializable
 enum class TickKind {
@@ -413,6 +420,25 @@ data class ClockNode(
     val ticks: TickKind = TickKind.HOURS,
     @Pattern(Limits.COLOR_REF) val tickColor: String = "muted",
     @Pattern(Limits.DATA_KEY) val zone: String? = null,
+    override val grow: Boolean = false,
+    override val fill: Boolean = false,
+) : Node()
+
+@Serializable
+@SerialName("game")
+@Doc("v2: a small game on a dot board: snake or a space shooter, with its score and buttons under the board. Apps run it in real time; home-screen widgets move one step per button tap where the platform allows taps (Android, iOS 17). At most one per widget.")
+data class GameNode(
+    val kind: GameKind,
+    @Range(Limits.GAME_COLS_MIN, Limits.GAME_COLS_MAX) @Doc("Board width in cells.") val cols: Int = 12,
+    @Range(Limits.GAME_ROWS_MIN, Limits.GAME_ROWS_MAX) @Doc("Board height in cells.") val rows: Int = 8,
+    @Range(Limits.CELL_MIN, Limits.CELL_MAX) val cell: Int = 6,
+    @Range(0, Limits.CELL_GAP_MAX) val gap: Int = 2,
+    val shape: CellShape = CellShape.DOT,
+    @Pattern(Limits.COLOR_REF) @Doc("The snake, or the ship and its shots.") val color: String = "accent",
+    @Pattern(Limits.COLOR_REF) @Doc("Food, or enemies.") val target: String = "fg",
+    @Pattern(Limits.COLOR_REF) @Doc("Colour of empty cells.") val track: String = "muted",
+    @Range(Limits.GAME_SPEED_MIN, Limits.GAME_SPEED_MAX) @Doc("How fast the game runs in apps, 1 (slow) to 10.") val speed: Int = 5,
+    @Doc("Show the score and buttons under the board.") val controls: Boolean = true,
     override val grow: Boolean = false,
     override val fill: Boolean = false,
 ) : Node()

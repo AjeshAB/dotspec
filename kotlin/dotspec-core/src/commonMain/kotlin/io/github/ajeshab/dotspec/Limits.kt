@@ -68,6 +68,15 @@ object Limits {
     const val CLOCK_MIN = 32
     const val CLOCK_MAX = 240
     const val BLUR_MAX = 24
+    const val GAME_COLS_MIN = 6
+    const val GAME_COLS_MAX = 24
+    const val GAME_ROWS_MIN = 5
+    const val GAME_ROWS_MAX = 16
+    const val GAME_SPEED_MIN = 1
+    const val GAME_SPEED_MAX = 10
+    const val MAX_GAMES = 1
+    /** Height of a game node's score and button row. */
+    const val GAME_CONTROLS_HEIGHT = 28
 
     fun maxNodes(v: Int) = if (v >= 2) MAX_NODES_V2 else MAX_NODES
 

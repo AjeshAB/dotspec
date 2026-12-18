@@ -225,6 +225,7 @@ pub enum Node {
     Grid(GridNode),
     Dotmatrix(DotMatrixNode),
     Clock(ClockNode),
+    Game(GameNode),
     Image(ImageNode),
 }
 
@@ -606,6 +607,53 @@ pub struct ClockNode {
     pub grow: bool,
     #[serde(default, skip_serializing_if = "is_false")]
     pub fill: bool,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum GameKind {
+    Snake,
+    Shooter,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct GameNode {
+    pub kind: GameKind,
+    #[serde(default = "i12")]
+    pub cols: i32,
+    #[serde(default = "i8_")]
+    pub rows: i32,
+    #[serde(default = "i6")]
+    pub cell: i32,
+    #[serde(default = "i2")]
+    pub gap: i32,
+    #[serde(default)]
+    pub shape: CellShape,
+    #[serde(default = "accent")]
+    pub color: String,
+    #[serde(default = "fg")]
+    pub target: String,
+    #[serde(default = "muted")]
+    pub track: String,
+    #[serde(default = "i5")]
+    pub speed: i32,
+    #[serde(default = "yes")]
+    pub controls: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub grow: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub fill: bool,
+}
+
+fn i12() -> i32 {
+    12
+}
+fn i5() -> i32 {
+    5
+}
+fn yes() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

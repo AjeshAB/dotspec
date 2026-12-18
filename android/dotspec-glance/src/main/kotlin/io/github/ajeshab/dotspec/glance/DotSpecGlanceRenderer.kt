@@ -60,6 +60,10 @@ import io.github.ajeshab.dotspec.DotMatrixFont
 import io.github.ajeshab.dotspec.DotMatrixNode
 import io.github.ajeshab.dotspec.DotSpec
 import io.github.ajeshab.dotspec.FontToken
+import io.github.ajeshab.dotspec.GameMove
+import io.github.ajeshab.dotspec.GameNode
+import io.github.ajeshab.dotspec.GameState
+import io.github.ajeshab.dotspec.Games
 import io.github.ajeshab.dotspec.Geometry
 import io.github.ajeshab.dotspec.GridNode
 import io.github.ajeshab.dotspec.IconNode
@@ -95,6 +99,10 @@ import io.github.ajeshab.dotspec.insets
  * - cornerRadius only clips on Android 12+; older launchers show square corners, except for
  *   gradients and images, whose corners are drawn into the bitmap.
  * - Text weight comes in three steps: normal, medium and bold.
+ * - A game node is a picture of the board in [game] (or a new game) with its score and a row
+ *   of buttons. Each button runs [gameAction] for its move; the host advances the game with
+ *   Games.step, saves it and updates the widget, so the game moves one step per tap.
+ *   Without [gameAction] the buttons do nothing.
  */
 class DotSpecGlanceRenderer(
     private val context: Context,
@@ -104,6 +112,10 @@ class DotSpecGlanceRenderer(
     private val onClick: Action? = null,
     /** Pictures for image nodes, by src key. Missing keys show a muted placeholder. */
     private val images: Map<String, Bitmap> = emptyMap(),
+    /** The game in progress for a game node; null or another game's state shows a new game. */
+    private val game: GameState? = null,
+    /** What a tap on a game button does, usually an ActionCallback that steps the game. */
+    private val gameAction: ((GameMove) -> Action)? = null,
 ) {
     private val resolver = BindingResolver(spec, device)
     private val density = context.resources.displayMetrics.density
@@ -141,6 +153,7 @@ class DotSpecGlanceRenderer(
             is GridNode -> GridView(node, outer)
             is DotMatrixNode -> DotMatrixView(node, outer)
             is ClockNode -> ClockView(node, outer)
+            is GameNode -> GameView(node, outer)
             is ImageNode -> ImageView(node, outer)
         }
     }
@@ -409,6 +422,38 @@ class DotSpecGlanceRenderer(
     }
 
     @Composable
+    private fun GameView(node: GameNode, outer: GlanceModifier) {
+        val state = game?.takeIf { Games.matches(it, node) } ?: Games.start(node)
+        val (w, h) = Games.boardSize(node)
+        val bmp = Bitmaps.game(node, Games.cells(state), argb(node.color), argb(node.target), argb(node.track), density)
+        val fg = color(spec.theme.fg)
+        Column(modifier = outer, horizontalAlignment = Alignment.Horizontal.CenterHorizontally) {
+            Image(ImageProvider(bmp), contentDescription = Games.status(state), modifier = GlanceModifier.width(w.dp).height(h.dp))
+            if (node.controls) {
+                Spacer(GlanceModifier.height(4.dp))
+                Row(modifier = GlanceModifier.height(GAME_CONTROLS_DP.dp), verticalAlignment = Alignment.Vertical.CenterVertically) {
+                    Text(
+                        text = Games.status(state),
+                        maxLines = 1,
+                        style = TextStyle(color = fg, fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace),
+                    )
+                    Games.moves(node.kind).forEach { move ->
+                        Spacer(GlanceModifier.width(4.dp))
+                        var m = GlanceModifier.size(26.dp).background(color(node.track)).cornerRadius(6.dp)
+                        gameAction?.let { m = m.clickable(it(move)) }
+                        Box(modifier = m, contentAlignment = Alignment.Center) {
+                            Text(
+                                text = Games.glyph(move),
+                                style = TextStyle(color = fg, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
     private fun DotMatrixView(node: DotMatrixNode, outer: GlanceModifier) {
         val clock = ClockText.of(node.value, spec, resolver)
         if (clock != null) {
@@ -537,3 +582,4 @@ class DotSpecGlanceRenderer(
 
 /** Height of Doto's digits as a share of its text size (measured from the font). */
 private const val DOTO_DIGIT_HEIGHT = 0.7f
+private const val GAME_CONTROLS_DP = 28

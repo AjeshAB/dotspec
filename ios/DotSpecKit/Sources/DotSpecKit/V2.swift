@@ -20,6 +20,7 @@ public enum Versions {
             case .grid: out.append(Feature(path: path, what: "grid nodes"))
             case .dotmatrix: out.append(Feature(path: path, what: "dotmatrix nodes"))
             case .clock: out.append(Feature(path: path, what: "clock nodes"))
+            case .game: out.append(Feature(path: path, what: "game nodes"))
             case .image: out.append(Feature(path: path, what: "image nodes"))
             case .text(let t):
                 if t.weight != nil { f("weight") }

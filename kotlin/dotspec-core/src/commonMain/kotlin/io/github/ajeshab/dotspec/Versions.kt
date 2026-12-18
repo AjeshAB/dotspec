@@ -19,6 +19,7 @@ object Versions {
                 is DotMatrixNode -> out += Feature(path, "dotmatrix nodes")
                 is ClockNode -> out += Feature(path, "clock nodes")
                 is ImageNode -> out += Feature(path, "image nodes")
+                is GameNode -> out += Feature(path, "game nodes")
                 is TextNode -> {
                     if (node.weight != null) f("weight")
                     if (node.size != null) f("size")

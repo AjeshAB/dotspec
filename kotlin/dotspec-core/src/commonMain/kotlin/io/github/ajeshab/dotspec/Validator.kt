@@ -100,6 +100,9 @@ object DotSpecValidator {
             val more = if (spec.v < 2 && count <= Limits.MAX_NODES_V2) " DotSpec v2 allows ${Limits.MAX_NODES_V2}." else ""
             err("$.root", "node_count", "Too many nodes ($count); the limit is $maxNodes.$more")
         }
+        var games = 0
+        spec.root.walk { n, _ -> if (n is GameNode) games++ }
+        if (games > Limits.MAX_GAMES) err("$.root", "games", "A widget can have only one game node (found $games).")
         if (maxDepth > Limits.MAX_DEPTH) err("$.root", "depth", "Tree is $maxDepth levels deep; the limit is ${Limits.MAX_DEPTH}.")
 
         return ValidationResult(issues)
@@ -227,6 +230,16 @@ object DotSpecValidator {
                 node.zone?.let { z ->
                     if (spec.data[z] !is ClockSource) err("$path.zone", "zone", "zone must name a clock data source, e.g. {\"dubai\": {\"source\": \"clock\", \"tz\": \"Asia/Dubai\"}}.")
                 }
+            }
+            is GameNode -> {
+                checkRange(issues, "$path.cols", node.cols, Limits.GAME_COLS_MIN, Limits.GAME_COLS_MAX)
+                checkRange(issues, "$path.rows", node.rows, Limits.GAME_ROWS_MIN, Limits.GAME_ROWS_MAX)
+                checkRange(issues, "$path.cell", node.cell, Limits.CELL_MIN, Limits.CELL_MAX)
+                checkRange(issues, "$path.gap", node.gap, 0, Limits.CELL_GAP_MAX)
+                checkRange(issues, "$path.speed", node.speed, Limits.GAME_SPEED_MIN, Limits.GAME_SPEED_MAX)
+                color("$path.color", node.color)
+                color("$path.target", node.target)
+                color("$path.track", node.track)
             }
             is ImageNode -> {
                 if (!dataKey.matches(node.src)) err("$path.src", "image_src", "src is a key the app supplies a picture for: lowercase letters, digits and _, up to 16 chars. Links are not allowed.")

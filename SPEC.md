@@ -244,6 +244,7 @@ New icons: `play`, `pause`, `plus`, `arrow_up`, `arrow_down`, `arrow_right`, `ci
 | `grid` | `rows` (1 to 16) and `cols` (1 to 32), required, at most 400 cells. Exactly one of `values` (a level from 0 to 1 per cell, row by row; missing cells are 0) or `progress` (a number or numeric binding; fills that fraction of cells from the first). `cell` (6, range 2 to 32), `gap` (3, max 12), `shape` `dot` or `square` (`dot`), `color` (`accent`), `track` (`muted`). |
 | `dotmatrix` | `value` (required, up to 48 characters, bindings allowed) drawn as a 5x7 dot-matrix display. `dot` diameter (3, range 1 to 12), `gap` (1, max 6), `shape` (`dot`), `color` (`fg`), `off` colour of unlit dots (none). Characters: digits, A to Z (lowercase draws as uppercase), space and `: . , ' ! - + / % ? #` and the degree sign. Any other literal character fails with `glyph`. |
 | `clock` | A live analog clock. `size` (96, range 32 to 240), `face` colour (none), `hands` hour hand (`fg`), `accent` minute hand and centre dot (`accent`), `ticks` `none`, `hours` or `minutes` (`hours`), `tickColor` (`muted`), `zone` the key of a `clock` data source for another time zone (device zone). A zone that names no clock source fails with `zone`. |
+| `game` | A small game on a dot board. `kind` `snake` or `shooter` (required), `cols` (12, range 6 to 24), `rows` (8, range 5 to 16), `cell` (6, range 2 to 32), `gap` (2, max 12), `shape` (`dot`), `color` the snake or the ship and its shots (`accent`), `target` food or enemies (`fg`), `track` empty cells (`muted`), `speed` in apps (5, range 1 to 10), `controls` the score and buttons under the board (`true`). At most one per spec, or it fails with `games`. See Games below. |
 | `image` | `src` (required) is a key the host app maps to a picture, never a URL; anything else fails with `image_src`. `width` and `height` (1 to 360; 48 each when neither is set and the node doesn't grow or fill), `fit` `cover` or `contain` (`cover`), `radius` (0), `pill` (`false`), `scrim` colour laid over the picture (none), `blur` (0, max 24). Until the host supplies the picture, renderers draw a box in `muted` at 35% opacity. |
 
 ### Drawing rules
@@ -266,6 +267,29 @@ v2 spec looks the same everywhere.
   wide; the centre dot has radius `0.04 s`.
 - **Images.** Blur is a soft approximation, not an exact radius. Pictures never come from the
   spec itself.
+
+### Games
+
+A `game` node is played, not only drawn. The rules live in `Games.kt` and `Games.swift`
+(same rules, same random numbers, same state JSON), and hosts keep a game's state between
+moves.
+
+- **Snake.** Starts as three cells in the middle row heading right, with one piece of food.
+  It moves one cell per tick, wraps around the edges, cannot turn straight back, grows by one
+  and scores a point when it eats, and ends when it runs into itself or fills the board.
+- **Shooter.** The ship sits on the bottom row and moves left and right; fire launches a shot
+  that rises one row per tick. Enemies appear on the top row every third tick and fall one row
+  every second tick. Each one hit scores a point; each one that reaches the bottom costs a life
+  out of three. The status line shows the score and a `+` per life left.
+- **Buttons.** Snake shows left, up, down and right; the shooter shows left, fire and right.
+  Any move after a game ends starts a new one and keeps the best score.
+- **In apps** (`DotSpecPreview(interactive = true)`, `DotSpecView(interactive: true)`) the
+  game runs in real time at `560 - 45 * speed` ms per tick: tap the board to start, swipe or
+  use the buttons.
+- **On home screens** a widget cannot run in real time. Each button tap is one turn
+  (`Games.step`: the move, then one tick), so the game waits for you between taps. Android
+  hosts pass a `gameAction`; iOS 17 hosts pass a `gameButton` that wraps each button in
+  `Button(intent:)`. Without these the buttons do nothing.
 
 Platform notes: Android widgets (Glance) draw charts, grids, dot-matrix text, gradients and
 images as bitmaps at refresh time. Dot-matrix text with a clock binding is drawn instead as a

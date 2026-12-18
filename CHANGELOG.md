@@ -24,5 +24,9 @@ First public version.
   - Renderer hooks for pictures: `images` on `DotSpecPreview` and `DotSpecView`, and
     `DotSpecAppWidget.image(context, key)` on Android.
   - 11 new samples and 17 new conformance cases.
+  - Node `game`: snake or a space shooter on a dot board, with shared rules in
+    `Games.kt` and `Games.swift`. Apps play it in real time (`interactive`); home-screen
+    widgets move one turn per button tap through `gameAction` (Glance) and `gameButton`
+    (SwiftUI, for `Button(intent:)`).
   - Android widgets draw dot-matrix text with a clock binding as a live clock in the Doto
     font, so it ticks every minute instead of waiting for the next widget update.

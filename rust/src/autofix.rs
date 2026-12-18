@@ -179,6 +179,13 @@ fn fix_node(fixes: &mut Vec<String>, node: &mut Node, p: &str) {
             clamp(fixes, &format!("{p}.gap"), &mut n.gap, 0, DOT_GAP_MAX);
         }
         Node::Clock(n) => clamp(fixes, &format!("{p}.size"), &mut n.size, CLOCK.0, CLOCK.1),
+        Node::Game(n) => {
+            clamp(fixes, &format!("{p}.cols"), &mut n.cols, GAME_COLS.0, GAME_COLS.1);
+            clamp(fixes, &format!("{p}.rows"), &mut n.rows, GAME_ROWS.0, GAME_ROWS.1);
+            clamp(fixes, &format!("{p}.cell"), &mut n.cell, CELL.0, CELL.1);
+            clamp(fixes, &format!("{p}.gap"), &mut n.gap, 0, CELL_GAP_MAX);
+            clamp(fixes, &format!("{p}.speed"), &mut n.speed, GAME_SPEED.0, GAME_SPEED.1);
+        }
         Node::Image(n) => {
             clamp_opt(fixes, &format!("{p}.width"), &mut n.width, BOX.0, BOX.1);
             clamp_opt(fixes, &format!("{p}.height"), &mut n.height, BOX.0, BOX.1);

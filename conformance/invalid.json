@@ -1038,5 +1038,61 @@
     ]
    }
   }
+ },
+ {
+  "name": "game node in v1",
+  "expect": "version",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "game",
+      "kind": "snake"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "two game nodes",
+  "expect": "games",
+  "spec": {
+   "v": 2,
+   "size": "medium",
+   "root": {
+    "type": "row",
+    "children": [
+     {
+      "type": "game",
+      "kind": "snake"
+     },
+     {
+      "type": "game",
+      "kind": "shooter"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "game board too small",
+  "expect": "range",
+  "spec": {
+   "v": 2,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "game",
+      "kind": "shooter",
+      "rows": 3
+     }
+    ]
+   }
+  }
  }
 ]
