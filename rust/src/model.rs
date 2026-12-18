@@ -1,4 +1,4 @@
-//! DotSpec types (v1 and v2). Mirrors kotlin/dotspec-core (Kotlin) field for field, with the same defaults,
+//! DotSpec types (v1, v2 and v3). Mirrors kotlin/dotspec-core (Kotlin) field for field, with the same defaults,
 //! and parses strictly: unknown keys and unknown node types are errors, like the Kotlin and Swift parsers.
 
 use serde::{Deserialize, Serialize};
@@ -14,6 +14,9 @@ pub struct DotSpec {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub data: BTreeMap<String, DataSource>,
     pub root: Node,
+    /// v3: what a tap on the widget does, where no tapped container says otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tap: Option<TapAction>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
@@ -227,6 +230,7 @@ pub enum Node {
     Clock(ClockNode),
     Game(GameNode),
     Image(ImageNode),
+    Html(HtmlNode),
 }
 
 fn is_false(b: &bool) -> bool {
@@ -297,6 +301,8 @@ pub struct ColumnNode {
     pub grow: bool,
     #[serde(default, skip_serializing_if = "is_false")]
     pub fill: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tap: Option<TapAction>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -339,6 +345,8 @@ pub struct RowNode {
     pub grow: bool,
     #[serde(default, skip_serializing_if = "is_false")]
     pub fill: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tap: Option<TapAction>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -377,6 +385,8 @@ pub struct StackNode {
     pub grow: bool,
     #[serde(default, skip_serializing_if = "is_false")]
     pub fill: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tap: Option<TapAction>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -619,7 +629,11 @@ pub enum GameKind {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct GameNode {
-    pub kind: GameKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<GameKind>,
+    /// v3: the whole game as data.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rules: Option<GameRules>,
     #[serde(default = "i12")]
     pub cols: i32,
     #[serde(default = "i8_")]
@@ -693,6 +707,7 @@ pub struct Container<'a> {
     pub pill: bool,
     pub width: Option<i32>,
     pub height: Option<i32>,
+    pub tap: Option<&'a TapAction>,
 }
 
 macro_rules! container_of {
@@ -709,6 +724,7 @@ macro_rules! container_of {
             pill: $n.pill,
             width: $n.width,
             height: $n.height,
+            tap: $n.tap.as_ref(),
         }
     };
 }
@@ -754,3 +770,311 @@ pub const ICON_NAMES_V2: [&str; 16] = [
     "play", "pause", "plus", "arrow_up", "arrow_down", "arrow_right", "circle", "check_circle", "flame", "mail", "wifi",
     "bell", "home", "lock", "person", "bed",
 ];
+
+// ---------------------------------------------------------------------------------------------
+// v3: tap actions, html nodes and game rules. Same names and defaults as DotSpec.kt.
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum TapKind {
+    #[default]
+    Open,
+    Sheet,
+    App,
+    None,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct SheetRow {
+    pub label: String,
+    pub value: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(deny_unknown_fields)]
+pub struct TapAction {
+    #[serde(default, rename = "do")]
+    pub kind: TapKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rows: Vec<SheetRow>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub android: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ios: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct HtmlNode {
+    pub html: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub css: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub js: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub grow: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub fill: bool,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum GameDir {
+    Up,
+    Down,
+    Left,
+    #[default]
+    Right,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum GameControl {
+    #[default]
+    Steer,
+    Step,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum GameAxis {
+    #[default]
+    Both,
+    X,
+    Y,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum GameEdge {
+    Remove,
+    Wrap,
+    Bounce,
+    Stop,
+    Lose,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum SpawnAt {
+    #[default]
+    Random,
+    Top,
+    Bottom,
+    Left,
+    Right,
+    Cells,
+    Area,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum HitAction {
+    RemoveA,
+    RemoveB,
+    Score,
+    Grow,
+    Life,
+    Lose,
+    Win,
+    BounceA,
+    BounceB,
+    Reset,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum GameValue {
+    Score,
+    Tick,
+    Lives,
+    Length,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct GameMotion {
+    #[serde(default)]
+    pub dx: i32,
+    #[serde(default)]
+    pub dy: i32,
+    #[serde(default = "one")]
+    pub every: i32,
+}
+
+fn edge_remove() -> GameEdge {
+    GameEdge::Remove
+}
+fn edge_stop() -> GameEdge {
+    GameEdge::Stop
+}
+fn full() -> f64 {
+    1.0
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct GameThing {
+    pub id: String,
+    #[serde(default = "accent")]
+    pub color: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shape: Option<CellShape>,
+    #[serde(default = "full")]
+    pub opacity: f64,
+    #[serde(default, rename = "move", skip_serializing_if = "Option::is_none")]
+    pub motion: Option<GameMotion>,
+    #[serde(default = "edge_remove")]
+    pub edge: GameEdge,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct GameTail {
+    pub thing: String,
+    #[serde(default = "i2")]
+    pub length: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct GameBody {
+    pub thing: String,
+    pub cells: Vec<Vec<i32>>,
+}
+
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct GameFire {
+    pub thing: String,
+    #[serde(default = "i3")]
+    pub max: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct GamePlayer {
+    pub thing: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y: Option<i32>,
+    #[serde(default)]
+    pub control: GameControl,
+    #[serde(default)]
+    pub dir: GameDir,
+    #[serde(default = "one")]
+    pub every: i32,
+    #[serde(default)]
+    pub axis: GameAxis,
+    #[serde(default = "edge_stop")]
+    pub edge: GameEdge,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub reverse: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tail: Option<GameTail>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body: Option<GameBody>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fire: Option<GameFire>,
+    #[serde(default)]
+    pub fall: i32,
+    #[serde(default = "one")]
+    pub jump: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct GameArea {
+    #[serde(default)]
+    pub x: i32,
+    #[serde(default)]
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+}
+
+fn max_entities() -> i32 {
+    crate::validate::limits::GAME_MAX_ENTITIES
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct GameSpawn {
+    pub thing: String,
+    #[serde(default)]
+    pub at: SpawnAt,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start: Option<i32>,
+    #[serde(default)]
+    pub every: i32,
+    #[serde(default)]
+    pub keep: i32,
+    #[serde(default = "max_entities")]
+    pub max: i32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cells: Option<Vec<Vec<i32>>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub area: Option<GameArea>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct GameHit {
+    pub a: String,
+    pub b: String,
+    #[serde(rename = "do")]
+    pub actions: Vec<HitAction>,
+    #[serde(default = "one")]
+    pub points: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct GameWhen {
+    pub value: GameValue,
+    pub at: i32,
+    #[serde(default, rename = "do")]
+    pub actions: Vec<HitAction>,
+    #[serde(default = "one")]
+    pub points: i32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speed: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spawn: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub every: Option<i32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct GameRules {
+    pub things: Vec<GameThing>,
+    pub player: GamePlayer,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub spawn: Vec<GameSpawn>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub hits: Vec<GameHit>,
+    #[serde(default = "one")]
+    pub lives: i32,
+    #[serde(default)]
+    pub goal: i32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clear: Option<String>,
+    #[serde(default, rename = "scoreEvery")]
+    pub score_every: i32,
+    #[serde(default)]
+    pub faster: i32,
+    #[serde(default, rename = "when", skip_serializing_if = "Vec::is_empty")]
+    pub when_rules: Vec<GameWhen>,
+}
