@@ -23,4 +23,4 @@ First public version.
   - Validators report `version` when a v1 spec uses a v2 feature, and auto-fix raises `v`.
   - Renderer hooks for pictures: `images` on `DotSpecPreview` and `DotSpecView`, and
     `DotSpecAppWidget.image(context, key)` on Android.
-  - 11 new samples and 25 new conformance cases.
+  - 11 new samples and 17 new conformance cases.
