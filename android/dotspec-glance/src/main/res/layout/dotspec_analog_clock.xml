@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Live analog clock for DotSpec v2 clock nodes on Android 12+. Dial, hands and zone are set from code. -->
+<AnalogClock xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/dotspec_analog"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent" />

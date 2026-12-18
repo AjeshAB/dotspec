@@ -1,6 +1,7 @@
 package io.github.ajeshab.dotspec.glance
 
 import android.content.Context
+import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -22,7 +23,10 @@ import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import io.github.ajeshab.dotspec.DeviceSnapshot
+import io.github.ajeshab.dotspec.ContainerNode
 import io.github.ajeshab.dotspec.DotSpec
+import io.github.ajeshab.dotspec.ImageNode
+import io.github.ajeshab.dotspec.Node
 
 /**
  * A ready-made Glance widget that shows one DotSpec. Subclass it, say where the spec comes
@@ -51,6 +55,14 @@ abstract class DotSpecAppWidget : GlanceAppWidget() {
     /** Device data for bindings. Override to add cached weather or a quote. */
     open suspend fun device(context: Context): DeviceSnapshot = AndroidDevice.snapshot(context)
 
+    /**
+     * The picture for an image node's src key, or null to show a muted placeholder. DotSpec
+     * never loads pictures from the network; your app decides what each key means (a photo
+     * the user picked, a contact's avatar, album art). Keep them small: the renderer scales
+     * each one to its box before handing it to the launcher.
+     */
+    open suspend fun image(context: Context, key: String): Bitmap? = null
+
     /** What a tap does. Null makes the widget ignore taps. */
     open fun onClick(context: Context, id: GlanceId): Action? = null
 
@@ -58,8 +70,11 @@ abstract class DotSpecAppWidget : GlanceAppWidget() {
         val spec = loadSpec(context, id)
         val device = device(context)
         val click = onClick(context, id)
+        val images = buildMap<String, Bitmap> {
+            spec?.root?.let { root -> imageKeys(root).forEach { key -> image(context, key)?.let { put(key, it) } } }
+        }
         provideContent {
-            if (spec == null) Empty(click) else DotSpecGlanceRenderer(context, spec, device, click).Content()
+            if (spec == null) Empty(click) else DotSpecGlanceRenderer(context, spec, device, click, images).Content()
         }
     }
 
@@ -74,5 +89,11 @@ abstract class DotSpecAppWidget : GlanceAppWidget() {
                 style = TextStyle(color = ColorProvider(Color(0xFFF5F5F0)), fontSize = 13.sp, textAlign = TextAlign.Center),
             )
         }
+    }
+
+    private fun imageKeys(node: Node): Set<String> = when (node) {
+        is ImageNode -> setOf(node.src)
+        is ContainerNode -> node.children.flatMapTo(mutableSetOf()) { imageKeys(it) }
+        else -> emptySet()
     }
 }

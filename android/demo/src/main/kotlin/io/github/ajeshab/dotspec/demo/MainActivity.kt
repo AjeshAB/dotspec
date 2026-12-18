@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.ajeshab.dotspec.compose.DotSpecPreview
@@ -42,6 +43,7 @@ class MainActivity : ComponentActivity() {
 private fun Gallery() {
     val context = LocalContext.current
     val samples = remember { Samples.all(context) }
+    val photo = remember { DemoPhoto.bitmap.asImageBitmap() }
     var device by remember { mutableStateOf(AndroidDevice.snapshot(context)) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -63,7 +65,12 @@ private fun Gallery() {
         items(samples, key = { it.file }) { sample ->
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(sample.title, color = Color.White, style = MaterialTheme.typography.titleSmall)
-                DotSpecPreview(spec = sample.spec, device = device, modifier = Modifier.padding(top = 2.dp))
+                DotSpecPreview(
+                    spec = sample.spec,
+                    device = device,
+                    modifier = Modifier.padding(top = 2.dp),
+                    images = { photo },
+                )
             }
         }
     }
