@@ -66,6 +66,8 @@ import io.github.ajeshab.dotspec.GameState
 import io.github.ajeshab.dotspec.Games
 import io.github.ajeshab.dotspec.Geometry
 import io.github.ajeshab.dotspec.GridNode
+import io.github.ajeshab.dotspec.HtmlNode
+import io.github.ajeshab.dotspec.TapAction
 import io.github.ajeshab.dotspec.IconNode
 import io.github.ajeshab.dotspec.ImageNode
 import io.github.ajeshab.dotspec.Node
@@ -103,6 +105,10 @@ import io.github.ajeshab.dotspec.insets
  *   of buttons. Each button runs [gameAction] for its move; the host advances the game with
  *   Games.step, saves it and updates the widget, so the game moves one step per tap.
  *   Without [gameAction] the buttons do nothing.
+ * - v3 tap actions: a box (or the widget) with tap runs [tapAction] for it; the host turns the
+ *   action into a launch of its own activity (for a sheet) or of another app.
+ * - An html node can't run on a home screen: it shows the picture in images["html"] (the host's
+ *   snapshot of the page), else a muted box with the node's label.
  */
 class DotSpecGlanceRenderer(
     private val context: Context,
@@ -116,6 +122,8 @@ class DotSpecGlanceRenderer(
     private val game: GameState? = null,
     /** What a tap on a game button does, usually an ActionCallback that steps the game. */
     private val gameAction: ((GameMove) -> Action)? = null,
+    /** What a v3 tap action does on this launcher, usually a launch of the host's own activity. */
+    private val tapAction: ((TapAction) -> Action)? = null,
 ) {
     private val resolver = BindingResolver(spec, device)
     private val density = context.resources.displayMetrics.density
@@ -129,7 +137,8 @@ class DotSpecGlanceRenderer(
             .background(color(spec.theme.bg))
             .cornerRadius(radius.dp)
             .appWidgetBackground()
-        onClick?.let { m = m.clickable(it) }
+        val widgetTap = spec.tap?.let { t -> tapAction?.invoke(t) }
+        (widgetTap ?: onClick)?.let { m = m.clickable(it) }
         Box(
             modifier = m,
             contentAlignment = Alignment.TopStart,
@@ -155,6 +164,31 @@ class DotSpecGlanceRenderer(
             is ClockNode -> ClockView(node, outer)
             is GameNode -> GameView(node, outer)
             is ImageNode -> ImageView(node, outer)
+            is HtmlNode -> HtmlView(node, outer)
+        }
+    }
+
+    @Composable
+    private fun HtmlView(node: HtmlNode, outer: GlanceModifier) {
+        val widget = LocalSize.current
+        val wide = node.fill || node.grow
+        val w = if (wide) widget.width.value.toInt() else 160
+        val h = node.height ?: if (wide) widget.height.value.toInt() else 120
+        var m = outer
+        m = if (wide) m.fillMaxWidth() else m.width(w.dp)
+        m = if (node.height == null && wide) m.fillMaxHeight() else m.height(h.dp)
+        val snap = images["html"]
+        if (snap != null) {
+            val bmp = Bitmaps.image(snap, w, h, io.github.ajeshab.dotspec.ImageFit.COVER, 0f, 0, null, density)
+            Image(ImageProvider(bmp), contentDescription = node.label, modifier = m, contentScale = ContentScale.Crop)
+        } else {
+            Box(m.background(ColorProvider(Color(Bitmaps.withAlpha(argb(spec.theme.muted), 0.35f)))), contentAlignment = Alignment.Center) {
+                Text(
+                    text = node.label ?: "Open to play",
+                    maxLines = 2,
+                    style = TextStyle(color = color(spec.theme.fg), fontSize = 12.sp, textAlign = TextAlign.Center),
+                )
+            }
         }
     }
 
@@ -171,6 +205,7 @@ class DotSpecGlanceRenderer(
         var m = outer
         node.width?.let { m = m.width(it.dp) }
         node.height?.let { m = m.height(it.dp) }
+        node.tap?.let { t -> tapAction?.invoke(t) }?.let { m = m.clickable(it) }
         val w = node.width ?: widget.width.value.toInt()
         val h = node.height ?: widget.height.value.toInt()
         val radius = if (node.pill) minOf(w, h) / 2f else node.radius.toFloat()
@@ -425,19 +460,20 @@ class DotSpecGlanceRenderer(
     private fun GameView(node: GameNode, outer: GlanceModifier) {
         val state = game?.takeIf { Games.matches(it, node) } ?: Games.start(node)
         val (w, h) = Games.boardSize(node)
-        val bmp = Bitmaps.game(node, Games.cells(state), argb(node.color), argb(node.target), argb(node.track), density)
+        val sprites = Games.palette(node).map { Bitmaps.withAlpha(argb(it.color), it.opacity.toFloat()) to it.shape }
+        val bmp = Bitmaps.game(node, Games.paint(state, node), sprites, argb(node.track), density)
         val fg = color(spec.theme.fg)
         Column(modifier = outer, horizontalAlignment = Alignment.Horizontal.CenterHorizontally) {
-            Image(ImageProvider(bmp), contentDescription = Games.status(state), modifier = GlanceModifier.width(w.dp).height(h.dp))
+            Image(ImageProvider(bmp), contentDescription = Games.status(state, node), modifier = GlanceModifier.width(w.dp).height(h.dp))
             if (node.controls) {
                 Spacer(GlanceModifier.height(4.dp))
                 Row(modifier = GlanceModifier.height(GAME_CONTROLS_DP.dp), verticalAlignment = Alignment.Vertical.CenterVertically) {
                     Text(
-                        text = Games.status(state),
+                        text = Games.status(state, node),
                         maxLines = 1,
                         style = TextStyle(color = fg, fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace),
                     )
-                    Games.moves(node.kind).forEach { move ->
+                    Games.moves(node).forEach { move ->
                         Spacer(GlanceModifier.width(4.dp))
                         var m = GlanceModifier.size(26.dp).background(color(node.track)).cornerRadius(6.dp)
                         gameAction?.let { m = m.clickable(it(move)) }

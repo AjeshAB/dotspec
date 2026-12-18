@@ -13,7 +13,6 @@ import io.github.ajeshab.dotspec.ChartNode
 import io.github.ajeshab.dotspec.ClockNode
 import io.github.ajeshab.dotspec.DotMatrixFont
 import io.github.ajeshab.dotspec.DotMatrixNode
-import io.github.ajeshab.dotspec.GameCellKind
 import io.github.ajeshab.dotspec.GameNode
 import io.github.ajeshab.dotspec.Games
 import io.github.ajeshab.dotspec.Geometry
@@ -178,7 +177,26 @@ internal object Bitmaps {
         return bmp
     }
 
-    /** A game board ([cells] row by row, from Games.cells). */
+    /**
+     * A game board: [cells] row by row from Games.paint, where n draws sprites[n - 1] (a colour
+     * and a cell shape) and 0 draws the track.
+     */
+    fun game(node: GameNode, cells: IntArray, sprites: List<Pair<Int, CellShape>>, track: Int, density: Float): Bitmap {
+        val (wDp, hDp) = Games.boardSize(node)
+        val bmp = blank(px(wDp, density), px(hDp, density))
+        val canvas = Canvas(bmp)
+        val side = node.cell * density
+        val step = (node.cell + node.gap) * density
+        val paints = sprites.map { fill(it.first) to it.second }
+        val empty = fill(track)
+        for (r in 0 until node.rows) for (c in 0 until node.cols) {
+            val (paint, shape) = paints.getOrNull(cells.getOrElse(r * node.cols + c) { 0 } - 1) ?: (empty to node.shape)
+            cell(canvas, shape, c * step, r * step, side, side / 4, paint)
+        }
+        return bmp
+    }
+
+    /** A v2 game board ([cells] row by row, from Games.cells). */
     fun game(node: GameNode, cells: IntArray, main: Int, target: Int, track: Int, density: Float): Bitmap {
         val (wDp, hDp) = Games.boardSize(node)
         val bmp = blank(px(wDp, density), px(hDp, density))
@@ -190,10 +208,10 @@ internal object Bitmaps {
         val food = fill(target)
         val empty = fill(track)
         for (r in 0 until node.rows) for (c in 0 until node.cols) {
-            val paint = when (cells.getOrElse(r * node.cols + c) { GameCellKind.EMPTY }) {
-                GameCellKind.HEAD, GameCellKind.SHOT -> head
-                GameCellKind.BODY -> body
-                GameCellKind.TARGET -> food
+            val paint = when (cells.getOrElse(r * node.cols + c) { io.github.ajeshab.dotspec.GameCellKind.EMPTY }) {
+                io.github.ajeshab.dotspec.GameCellKind.HEAD, io.github.ajeshab.dotspec.GameCellKind.SHOT -> head
+                io.github.ajeshab.dotspec.GameCellKind.BODY -> body
+                io.github.ajeshab.dotspec.GameCellKind.TARGET -> food
                 else -> empty
             }
             cell(canvas, node.shape, c * step, r * step, side, side / 4, paint)

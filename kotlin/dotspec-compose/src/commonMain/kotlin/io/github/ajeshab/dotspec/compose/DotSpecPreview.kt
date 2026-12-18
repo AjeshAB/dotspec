@@ -74,8 +74,8 @@ import io.github.ajeshab.dotspec.DotMatrixFont
 import io.github.ajeshab.dotspec.DotMatrixNode
 import io.github.ajeshab.dotspec.DotSpec
 import io.github.ajeshab.dotspec.FontToken
-import io.github.ajeshab.dotspec.GameCellKind
-import io.github.ajeshab.dotspec.GameKind
+import io.github.ajeshab.dotspec.HtmlNode
+import io.github.ajeshab.dotspec.TapAction
 import io.github.ajeshab.dotspec.GameMove
 import io.github.ajeshab.dotspec.GameNode
 import io.github.ajeshab.dotspec.GameState
@@ -115,7 +115,13 @@ import kotlin.random.Random
  *
  * A game node (v2) shows [game] when it belongs to the node, or a fresh game. With
  * [interactive] set the game plays in real time: tap the board to start, swipe or use the
- * buttons to steer (snake), and tap the board or the fire button to shoot (shooter).
+ * buttons to steer, and tap the board or the fire button to shoot. v3 games described as rules
+ * play the same way, with the buttons their rules ask for.
+ *
+ * v3: [onTap] receives the tap action of a tapped box (or of the widget) when [interactive] is
+ * set; the host decides how to open a sheet or another app. An html node draws [html] when the
+ * host passes one (a sandboxed WebView built from HtmlPage.document), else the picture
+ * [images] gives for the key "html" (a snapshot), else a muted box with the node's label.
  */
 @Composable
 fun DotSpecPreview(
@@ -126,15 +132,20 @@ fun DotSpecPreview(
     images: (String) -> ImageBitmap? = { null },
     interactive: Boolean = false,
     game: GameState? = null,
+    onTap: ((TapAction) -> Unit)? = null,
+    html: (@Composable (node: HtmlNode, modifier: Modifier) -> Unit)? = null,
 ) {
     val resolver = remember(spec, device) { BindingResolver(spec, device) }
-    val scope = PreviewScope(spec, resolver, images, interactive, game)
+    val scope = PreviewScope(spec, resolver, images, interactive, game, onTap, html)
     val shape = if (spec.theme.pill) RoundedCornerShape(50) else RoundedCornerShape(spec.theme.radius.dp)
+    var box = modifier
+        .size((spec.size.columns * cellDp).dp, (spec.size.rows * cellDp).dp)
+        .clip(shape)
+        .background(scope.color(spec.theme.bg))
+    val widgetTap = spec.tap
+    if (interactive && onTap != null && widgetTap != null) box = box.clickable { onTap(widgetTap) }
     Box(
-        modifier = modifier
-            .size((spec.size.columns * cellDp).dp, (spec.size.rows * cellDp).dp)
-            .clip(shape)
-            .background(scope.color(spec.theme.bg)),
+        modifier = box,
     ) {
         scope.NodeView(spec.root, Modifier.fillMaxSize())
     }
@@ -146,6 +157,8 @@ private class PreviewScope(
     val images: (String) -> ImageBitmap?,
     val interactive: Boolean = false,
     val game: GameState? = null,
+    val onTap: ((TapAction) -> Unit)? = null,
+    val html: (@Composable (node: HtmlNode, modifier: Modifier) -> Unit)? = null,
 ) {
 
     fun color(token: String) = Color(Colors.argb(token, spec.theme).toInt())
@@ -184,12 +197,42 @@ private class PreviewScope(
             is ClockNode -> ClockView(node, outer)
             is GameNode -> GameView(node, outer)
             is ImageNode -> ImageView(node, outer)
+            is HtmlNode -> HtmlView(node, outer)
+        }
+    }
+
+    @Composable
+    private fun HtmlView(node: HtmlNode, outer: Modifier) {
+        var m = outer
+        m = node.height?.let { m.height(it.dp) } ?: if (node.fill || node.grow) m.fillMaxHeight() else m.height(120.dp)
+        if (node.fill || node.grow) m = m.fillMaxWidth()
+        val host = html
+        if (interactive && host != null) {
+            host(node, m)
+            return
+        }
+        val snapshot = images("html")
+        Box(m, contentAlignment = Alignment.Center) {
+            if (snapshot != null) {
+                Image(snapshot, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else {
+                val muted = color(spec.theme.muted)
+                Box(Modifier.fillMaxSize().background(muted.copy(alpha = muted.alpha * 0.35f)))
+                BasicText(
+                    node.label ?: "Open to play",
+                    style = TextStyle(color = color(spec.theme.fg), fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                    maxLines = 2,
+                )
+            }
         }
     }
 
     /** Size, shape, fill, border and padding of a column, row or stack, in that order. */
     private fun container(outer: Modifier, node: ContainerNode): Modifier {
         var m = outer
+        val tap = node.tap
+        val handler = onTap
+        if (interactive && handler != null && tap != null) m = m.clickable { handler(tap) }
         node.width?.let { m = m.width(it.dp) }
         node.height?.let { m = m.height(it.dp) }
         val shape: Shape? = when {
@@ -425,28 +468,29 @@ private class PreviewScope(
         if (interactive) {
             LaunchedEffect(node, playing) {
                 while (playing) {
-                    delay(Games.tickMillis(node.speed))
-                    state = Games.tick(state)
+                    delay(Games.tickMillis(state, node))
+                    state = Games.tick(state, node)
                     if (state.over) playing = false
                 }
             }
         }
         fun press(move: GameMove) {
             if (!interactive) return
-            state = Games.steer(state, move)
-            playing = true
+            state = Games.steer(state, node, move)
+            playing = !state.over
         }
         val (w, h) = Games.boardSize(node)
-        val cells = Games.cells(state)
-        val main = color(node.color)
-        val target = color(node.target)
+        val cells = Games.paint(state, node)
+        val sprites = Games.palette(node).map { sp -> color(sp.color).let { it.copy(alpha = it.alpha * sp.opacity.toFloat()) } to sp.shape }
+        val moves = Games.moves(node)
+        val canFire = GameMove.FIRE in moves
         val track = color(node.track)
         val fg = color(spec.theme.fg)
         var board = Modifier.size(w.dp, h.dp)
         if (interactive) {
             board = board
                 .pointerInput(node) {
-                    detectTapGestures { press(if (node.kind == GameKind.SHOOTER && playing) GameMove.FIRE else GameMove.WAIT) }
+                    detectTapGestures { press(if (canFire && playing) GameMove.FIRE else GameMove.WAIT) }
                 }
                 .pointerInput(node) {
                     var dx = 0f
@@ -457,8 +501,9 @@ private class PreviewScope(
                             val move = when {
                                 abs(dx) < 12f && abs(dy) < 12f -> null
                                 abs(dx) > abs(dy) -> if (dx > 0) GameMove.RIGHT else GameMove.LEFT
-                                node.kind == GameKind.SNAKE -> if (dy > 0) GameMove.DOWN else GameMove.UP
-                                else -> GameMove.FIRE
+                                GameMove.UP in moves -> if (dy > 0) GameMove.DOWN else GameMove.UP
+                                canFire -> GameMove.FIRE
+                                else -> null
                             }
                             move?.let { press(it) }
                         },
@@ -475,19 +520,14 @@ private class PreviewScope(
                     val cell = node.cell.dp.toPx()
                     val step = (node.cell + node.gap).dp.toPx()
                     for (r in 0 until state.rows) for (c in 0 until state.cols) {
-                        val fill = when (cells[r * state.cols + c]) {
-                            GameCellKind.HEAD -> main
-                            GameCellKind.BODY -> main.copy(alpha = main.alpha * 0.6f)
-                            GameCellKind.TARGET -> target
-                            GameCellKind.SHOT -> main
-                            else -> track
-                        }
-                        cellAt(node.shape, fill, Offset(c * step, r * step), cell, cell / 4)
+                        val n = cells[r * state.cols + c]
+                        val (fill, shape) = sprites.getOrNull(n - 1) ?: (track to node.shape)
+                        cellAt(shape, fill, Offset(c * step, r * step), cell, cell / 4)
                     }
                 }
                 if (interactive && !playing) {
                     BasicText(
-                        if (state.over) "OVER ${state.score} - TAP" else "TAP TO PLAY",
+                        if (state.over) "${Games.status(state, node)} - TAP" else "TAP TO PLAY",
                         Modifier.clip(RoundedCornerShape(4.dp)).background(color(spec.theme.bg).copy(alpha = 0.8f)).padding(horizontal = 4.dp, vertical = 2.dp),
                         style = TextStyle(color = fg, fontSize = 10.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
                     )
@@ -500,12 +540,12 @@ private class PreviewScope(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     BasicText(
-                        Games.status(state),
+                        Games.status(state, node),
                         Modifier.padding(end = 4.dp),
                         style = TextStyle(color = fg, fontSize = 11.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold),
                         maxLines = 1,
                     )
-                    Games.moves(node.kind).forEach { move ->
+                    moves.forEach { move ->
                         var button = Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(track)
                         if (interactive) button = button.clickable { press(move) }
                         Box(button, contentAlignment = Alignment.Center) {

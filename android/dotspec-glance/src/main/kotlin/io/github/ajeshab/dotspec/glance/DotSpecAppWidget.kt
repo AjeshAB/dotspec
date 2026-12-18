@@ -28,6 +28,8 @@ import io.github.ajeshab.dotspec.DotSpec
 import io.github.ajeshab.dotspec.GameMove
 import io.github.ajeshab.dotspec.GameState
 import io.github.ajeshab.dotspec.ImageNode
+import io.github.ajeshab.dotspec.HtmlNode
+import io.github.ajeshab.dotspec.TapAction
 import io.github.ajeshab.dotspec.Node
 
 /**
@@ -77,17 +79,24 @@ abstract class DotSpecAppWidget : GlanceAppWidget() {
      */
     open fun gameAction(context: Context, id: GlanceId): ((GameMove) -> Action)? = null
 
+    /**
+     * What a v3 tap action does: usually a launch of your own activity with the action as
+     * extras, which then shows the sheet or opens the other app. Null leaves taps to [onClick].
+     */
+    open fun tapAction(context: Context, id: GlanceId): ((TapAction) -> Action)? = null
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val spec = loadSpec(context, id)
         val device = device(context)
         val click = onClick(context, id)
         val game = spec?.let { game(context, id) }
         val gameAction = gameAction(context, id)
+        val tapAction = tapAction(context, id)
         val images = buildMap<String, Bitmap> {
             spec?.root?.let { root -> imageKeys(root).forEach { key -> image(context, key)?.let { put(key, it) } } }
         }
         provideContent {
-            if (spec == null) Empty(click) else DotSpecGlanceRenderer(context, spec, device, click, images, game, gameAction).Content()
+            if (spec == null) Empty(click) else DotSpecGlanceRenderer(context, spec, device, click, images, game, gameAction, tapAction).Content()
         }
     }
 
@@ -106,6 +115,7 @@ abstract class DotSpecAppWidget : GlanceAppWidget() {
 
     private fun imageKeys(node: Node): Set<String> = when (node) {
         is ImageNode -> setOf(node.src)
+        is HtmlNode -> setOf("html")
         is ContainerNode -> node.children.flatMapTo(mutableSetOf()) { imageKeys(it) }
         else -> emptySet()
     }
