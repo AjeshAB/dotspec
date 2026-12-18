@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "size": "small",
+  "theme": { "bg": "#F4F1EA", "fg": "#1C1C1C", "accent": "#1C1C1C", "muted": "#D6D0C4", "font": "mono", "radius": 20 },
+  "root": {
+    "type": "column", "padding": 16, "gap": 10,
+    "children": [
+      { "type": "text", "value": "{{date.year}}", "style": "caption", "color": "fg" },
+      { "type": "spacer" },
+      { "type": "text", "value": "{{date.year_progress_pct}}%", "style": "headline", "maxLines": 1 },
+      { "type": "progress", "kind": "bar", "value": "{{date.year_progress}}", "thickness": 6, "fill": true },
+      { "type": "text", "value": "day {{date.day_of_year}}", "style": "caption", "color": "fg" }
+    ]
+  }
+}

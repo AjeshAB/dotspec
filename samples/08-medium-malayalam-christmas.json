@@ -1,0 +1,23 @@
+{
+  "v": 1,
+  "size": "medium",
+  "theme": { "bg": "#0E0E10", "fg": "#F5F5F0", "accent": "#FF4D2E", "muted": "#8A8A90", "font": "noto_sans_malayalam", "radius": 24 },
+  "data": { "xmas": { "source": "countdown", "to": "2026-12-25", "label": "ക്രിസ്മസ്" } },
+  "root": {
+    "type": "row", "padding": 16, "gap": 16, "align": "center",
+    "children": [
+      { "type": "column", "gap": 2, "children": [
+        { "type": "text", "value": "{{date.day}}", "style": "display", "maxLines": 1 },
+        { "type": "text", "value": "{{date.weekday_ml}}", "style": "caption", "color": "accent" }
+      ]},
+      { "type": "shape", "shape": "rect", "width": 1, "height": 72, "color": "muted" },
+      { "type": "column", "gap": 6, "grow": true, "children": [
+        { "type": "text", "value": "{{date.month_ml}} {{date.year}}", "style": "body", "maxLines": 1 },
+        { "type": "row", "gap": 6, "children": [
+          { "type": "shape", "shape": "dot", "size": 8, "color": "accent" },
+          { "type": "text", "value": "{{xmas.label}}: {{xmas.days}} ദിവസം", "style": "body", "maxLines": 1 }
+        ]}
+      ]}
+    ]
+  }
+}

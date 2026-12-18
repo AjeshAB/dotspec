@@ -1,0 +1,25 @@
+{
+  "v": 1,
+  "size": "large",
+  "theme": { "bg": "#064E3B", "fg": "#ECFDF5", "accent": "#FBBF24", "muted": "#0F766E", "radius": 30 },
+  "data": { "trip": { "source": "countdown", "from": "2026-12-01", "to": "2027-02-14", "label": "Munnar trip" } },
+  "root": {
+    "type": "column", "padding": 20, "align": "center", "gap": 14,
+    "children": [
+      { "type": "row", "gap": 6, "align": "center", "children": [
+        { "type": "icon", "name": "pin", "size": 18, "color": "accent" },
+        { "type": "text", "value": "{{trip.label}}", "style": "title", "maxLines": 1 }
+      ]},
+      { "type": "spacer" },
+      { "type": "stack", "align": "center", "children": [
+        { "type": "progress", "kind": "ring", "value": "{{trip.progress}}", "size": 150, "thickness": 14 },
+        { "type": "column", "align": "center", "children": [
+          { "type": "text", "value": "{{trip.days}}", "style": "display", "align": "center", "maxLines": 1 },
+          { "type": "text", "value": "days left", "style": "caption", "align": "center" }
+        ]}
+      ]},
+      { "type": "spacer" },
+      { "type": "text", "value": "{{trip.date}} · {{trip.progress_pct}}% of the wait done", "style": "caption", "align": "center" }
+    ]
+  }
+}

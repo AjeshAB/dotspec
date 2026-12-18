@@ -1,0 +1,78 @@
+package io.github.ajeshab.dotspec.glance
+
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.action.Action
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.provideContent
+import androidx.glance.background
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.padding
+import androidx.glance.text.Text
+import androidx.glance.text.TextAlign
+import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
+import io.github.ajeshab.dotspec.DeviceSnapshot
+import io.github.ajeshab.dotspec.DotSpec
+
+/**
+ * A ready-made Glance widget that shows one DotSpec. Subclass it, say where the spec comes
+ * from, and register a [androidx.glance.appwidget.GlanceAppWidgetReceiver] for it:
+ *
+ * ```
+ * class MyWidget : DotSpecAppWidget() {
+ *     override suspend fun loadSpec(context: Context, id: GlanceId): DotSpec? =
+ *         mySpecStore.specFor(id)
+ * }
+ * class MyWidgetReceiver : GlanceAppWidgetReceiver() {
+ *     override val glanceAppWidget = MyWidget()
+ * }
+ * ```
+ *
+ * Text with clock bindings ticks on its own (it is drawn with TextClock). Call
+ * `update(context, id)` when anything else should change, for example from WorkManager
+ * every 15 to 30 minutes, at midnight, or when your cached weather changes.
+ */
+abstract class DotSpecAppWidget : GlanceAppWidget() {
+    override val sizeMode: SizeMode = SizeMode.Single
+
+    /** The spec this placed widget shows, or null to show [Empty]. Validate before returning it. */
+    abstract suspend fun loadSpec(context: Context, id: GlanceId): DotSpec?
+
+    /** Device data for bindings. Override to add cached weather or a quote. */
+    open suspend fun device(context: Context): DeviceSnapshot = AndroidDevice.snapshot(context)
+
+    /** What a tap does. Null makes the widget ignore taps. */
+    open fun onClick(context: Context, id: GlanceId): Action? = null
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val spec = loadSpec(context, id)
+        val device = device(context)
+        val click = onClick(context, id)
+        provideContent {
+            if (spec == null) Empty(click) else DotSpecGlanceRenderer(context, spec, device, click).Content()
+        }
+    }
+
+    /** Shown when [loadSpec] returns null. */
+    @Composable
+    open fun Empty(onClick: Action?) {
+        var m = GlanceModifier.fillMaxSize().background(ColorProvider(Color(0xFF101014))).padding(12.dp)
+        onClick?.let { m = m.clickable(it) }
+        Box(modifier = m, contentAlignment = Alignment.Center) {
+            Text(
+                text = "No widget design yet",
+                style = TextStyle(color = ColorProvider(Color(0xFFF5F5F0)), fontSize = 13.sp, textAlign = TextAlign.Center),
+            )
+        }
+    }
+}

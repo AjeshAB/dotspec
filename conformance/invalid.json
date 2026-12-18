@@ -1,0 +1,703 @@
+[
+ {
+  "name": "unknown binding",
+  "expect": "binding",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "{{time.seconds}}"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "unknown namespace",
+  "expect": "binding",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "{{stock.price}}"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "malformed braces",
+  "expect": "binding",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "{{time.hm"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "icon binding in text",
+  "expect": "binding",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "{{weather.icon}}"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "url in text",
+  "expect": "url",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "visit example.com"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "scheme in text",
+  "expect": "url",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "https://x"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "bad colour token",
+  "expect": "color",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "hi",
+      "color": "red"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "bad theme colour",
+  "expect": "color",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "hi"
+     }
+    ]
+   },
+   "theme": {
+    "bg": "black"
+   }
+  }
+ },
+ {
+  "name": "unknown icon",
+  "expect": "icon",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "icon",
+      "name": "rocket"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "text binding as icon",
+  "expect": "binding",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "icon",
+      "name": "{{time.hm}}"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "progress out of range",
+  "expect": "range",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "progress",
+      "value": "1.5"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "progress text binding",
+  "expect": "binding",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "progress",
+      "value": "{{battery.level}}"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "countdown progress without from",
+  "expect": "binding",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "progress",
+      "value": "{{x.progress}}"
+     }
+    ]
+   },
+   "data": {
+    "x": {
+     "source": "countdown",
+     "to": "2027-01-01"
+    }
+   }
+  }
+ },
+ {
+  "name": "reserved data key",
+  "expect": "data_key",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "{{date.day}}"
+     }
+    ]
+   },
+   "data": {
+    "date": {
+     "source": "countdown",
+     "to": "2027-01-01"
+    }
+   }
+  }
+ },
+ {
+  "name": "bad data key",
+  "expect": "data_key",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "hi"
+     }
+    ]
+   },
+   "data": {
+    "Bad-Key": {
+     "source": "countdown",
+     "to": "2027-01-01"
+    }
+   }
+  }
+ },
+ {
+  "name": "invalid date",
+  "expect": "date",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "{{x.days}}"
+     }
+    ]
+   },
+   "data": {
+    "x": {
+     "source": "countdown",
+     "to": "2027-02-30"
+    }
+   }
+  }
+ },
+ {
+  "name": "from after to",
+  "expect": "date_order",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "{{x.days}}"
+     }
+    ]
+   },
+   "data": {
+    "x": {
+     "source": "countdown",
+     "from": "2027-02-01",
+     "to": "2027-01-01"
+    }
+   }
+  }
+ },
+ {
+  "name": "unknown time zone",
+  "expect": "timezone",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "{{x.hm}}"
+     }
+    ]
+   },
+   "data": {
+    "x": {
+     "source": "clock",
+     "tz": "Mars/Olympus"
+    }
+   }
+  }
+ },
+ {
+  "name": "padding out of range",
+  "expect": "range",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "hi"
+     }
+    ],
+    "padding": 40
+   }
+  }
+ },
+ {
+  "name": "empty container",
+  "expect": "empty",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": []
+   }
+  }
+ },
+ {
+  "name": "too many children",
+  "expect": "children",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "0"
+     },
+     {
+      "type": "text",
+      "value": "1"
+     },
+     {
+      "type": "text",
+      "value": "2"
+     },
+     {
+      "type": "text",
+      "value": "3"
+     },
+     {
+      "type": "text",
+      "value": "4"
+     },
+     {
+      "type": "text",
+      "value": "5"
+     },
+     {
+      "type": "text",
+      "value": "6"
+     },
+     {
+      "type": "text",
+      "value": "7"
+     },
+     {
+      "type": "text",
+      "value": "8"
+     },
+     {
+      "type": "text",
+      "value": "9"
+     },
+     {
+      "type": "text",
+      "value": "10"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "too deep",
+  "expect": "depth",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "column",
+      "children": [
+       {
+        "type": "column",
+        "children": [
+         {
+          "type": "column",
+          "children": [
+           {
+            "type": "column",
+            "children": [
+             {
+              "type": "column",
+              "children": [
+               {
+                "type": "column",
+                "children": [
+                 {
+                  "type": "text",
+                  "value": "deep"
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "too many nodes",
+  "expect": "node_count",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "column",
+      "children": [
+       {
+        "type": "text",
+        "value": "a"
+       },
+       {
+        "type": "text",
+        "value": "b"
+       }
+      ]
+     },
+     {
+      "type": "column",
+      "children": [
+       {
+        "type": "text",
+        "value": "a"
+       },
+       {
+        "type": "text",
+        "value": "b"
+       }
+      ]
+     },
+     {
+      "type": "column",
+      "children": [
+       {
+        "type": "text",
+        "value": "a"
+       },
+       {
+        "type": "text",
+        "value": "b"
+       }
+      ]
+     },
+     {
+      "type": "column",
+      "children": [
+       {
+        "type": "text",
+        "value": "a"
+       },
+       {
+        "type": "text",
+        "value": "b"
+       }
+      ]
+     },
+     {
+      "type": "column",
+      "children": [
+       {
+        "type": "text",
+        "value": "a"
+       },
+       {
+        "type": "text",
+        "value": "b"
+       }
+      ]
+     },
+     {
+      "type": "column",
+      "children": [
+       {
+        "type": "text",
+        "value": "a"
+       },
+       {
+        "type": "text",
+        "value": "b"
+       }
+      ]
+     },
+     {
+      "type": "column",
+      "children": [
+       {
+        "type": "text",
+        "value": "a"
+       },
+       {
+        "type": "text",
+        "value": "b"
+       }
+      ]
+     },
+     {
+      "type": "column",
+      "children": [
+       {
+        "type": "text",
+        "value": "a"
+       },
+       {
+        "type": "text",
+        "value": "b"
+       }
+      ]
+     },
+     {
+      "type": "column",
+      "children": [
+       {
+        "type": "text",
+        "value": "a"
+       },
+       {
+        "type": "text",
+        "value": "b"
+       }
+      ]
+     },
+     {
+      "type": "column",
+      "children": [
+       {
+        "type": "text",
+        "value": "a"
+       },
+       {
+        "type": "text",
+        "value": "b"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "text too long",
+  "expect": "length",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "wrong version",
+  "expect": "version",
+  "spec": {
+   "v": 2,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "hi"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "unknown key",
+  "expect": "parse",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "hi",
+      "onClick": "steal()"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "unknown node type",
+  "expect": "parse",
+  "spec": {
+   "v": 1,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "webview",
+      "value": "hi"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "missing root",
+  "expect": "parse",
+  "spec": {
+   "v": 1,
+   "size": "small"
+  }
+ }
+]

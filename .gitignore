@@ -1,0 +1,22 @@
+# Gradle and Kotlin
+.gradle/
+build/
+.kotlin/
+local.properties
+*.iml
+.idea/
+
+# Rust
+rust/target/
+rust/Cargo.lock
+
+# Swift and Xcode
+.build/
+.swiftpm/
+Package.resolved
+*.xcodeproj
+xcuserdata/
+DerivedData/
+
+# OS
+.DS_Store

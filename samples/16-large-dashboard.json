@@ -1,0 +1,30 @@
+{
+  "v": 1,
+  "size": "large",
+  "theme": { "bg": "#0F0F12", "fg": "#F4F4F5", "accent": "#22C55E", "muted": "#52525B", "radius": 28 },
+  "data": { "ny": { "source": "countdown", "to": "2027-01-01", "label": "New Year" } },
+  "root": {
+    "type": "column", "padding": 18, "gap": 12,
+    "children": [
+      { "type": "text", "value": "{{date.weekday}}, {{date.day}} {{date.month}}", "style": "caption", "color": "accent" },
+      { "type": "text", "value": "{{time.hm}}", "style": "display", "maxLines": 1 },
+      { "type": "row", "gap": 10, "align": "center", "bg": "#1C1C21", "radius": 18, "padding": 12, "fill": true, "children": [
+        { "type": "icon", "name": "{{weather.icon}}", "size": 28, "color": "#FACC15" },
+        { "type": "column", "grow": true, "children": [
+          { "type": "text", "value": "{{weather.temp}}° {{weather.condition}}", "style": "body", "maxLines": 1 },
+          { "type": "text", "value": "{{weather.place}}", "style": "caption", "color": "#A1A1AA", "maxLines": 1 }
+        ]}
+      ]},
+      { "type": "row", "gap": 8, "align": "center", "children": [
+        { "type": "icon", "name": "battery", "size": 16, "color": "accent" },
+        { "type": "progress", "kind": "bar", "value": "{{battery.fraction}}", "thickness": 8, "grow": true },
+        { "type": "text", "value": "{{battery.level}}%", "style": "caption", "maxLines": 1 }
+      ]},
+      { "type": "spacer" },
+      { "type": "row", "gap": 6, "align": "center", "children": [
+        { "type": "shape", "shape": "dot", "size": 8, "color": "accent" },
+        { "type": "text", "value": "{{ny.days}} days to {{ny.label}}", "style": "body", "maxLines": 1 }
+      ]}
+    ]
+  }
+}

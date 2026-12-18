@@ -1,0 +1,100 @@
+# Builds and tests every implementation on each push and pull request.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kotlin:
+    name: Kotlin core and Compose previews
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Check the JSON Schema is up to date
+        run: |
+          ./gradlew :dotspec-core:generateJsonSchema
+          git diff --exit-code schema/
+      - name: Core tests (validator, resolver, samples, conformance)
+        run: ./gradlew :dotspec-core:jvmTest --stacktrace
+      - name: Render every sample with the Compose preview renderer
+        run: ./gradlew :dotspec-compose:desktopTest --stacktrace
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compose-goldens
+          path: kotlin/dotspec-compose/build/goldens
+          if-no-files-found: ignore
+
+  android:
+    name: Android Glance library and demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build
+        run: ./gradlew :dotspec-glance:assembleRelease :demo-android:assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dotspec-demo-debug-apk
+          path: android/demo/build/outputs/apk/debug/*.apk
+
+  rust:
+    name: Rust validator
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo test
+
+  apple:
+    name: Swift package, Kotlin iOS targets and iOS demo
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift tests (validator, resolver, samples, conformance)
+        run: swift test
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compile the Kotlin iOS targets
+        run: ./gradlew :dotspec-core:compileKotlinIosSimulatorArm64 :dotspec-compose:compileKotlinIosSimulatorArm64 --stacktrace
+      - name: Build the iOS demo app and widget
+        run: |
+          brew install xcodegen
+          cd ios/Demo
+          xcodegen
+          xcodebuild -project DotSpecDemo.xcodeproj -scheme DotSpecDemo \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 50
+          exit ${PIPESTATUS[0]}

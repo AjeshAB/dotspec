@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "size": "small",
+  "theme": { "bg": "#0E0E10", "fg": "#F5F5F0", "accent": "#FF4D2E", "muted": "#6B6B70", "radius": 24 },
+  "root": {
+    "type": "column", "padding": 16, "align": "start",
+    "children": [
+      { "type": "text", "value": "{{date.weekday_short}} {{date.day}}", "style": "caption", "color": "accent" },
+      { "type": "spacer" },
+      { "type": "text", "value": "{{time.hm}}", "style": "display", "maxLines": 1 },
+      { "type": "text", "value": "{{date.month}}", "style": "caption", "color": "muted" }
+    ]
+  }
+}

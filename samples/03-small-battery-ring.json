@@ -1,0 +1,18 @@
+{
+  "v": 1,
+  "size": "small",
+  "theme": { "bg": "#111827", "fg": "#F9FAFB", "accent": "#34D399", "muted": "#374151", "radius": 24 },
+  "root": {
+    "type": "column", "padding": 14, "align": "center", "arrange": "center", "gap": 8,
+    "children": [
+      { "type": "stack", "align": "center", "children": [
+        { "type": "progress", "kind": "ring", "value": "{{battery.fraction}}", "size": 96, "thickness": 10 },
+        { "type": "column", "align": "center", "children": [
+          { "type": "icon", "name": "battery", "size": 18, "color": "accent" },
+          { "type": "text", "value": "{{battery.level}}%", "style": "title", "align": "center", "maxLines": 1 }
+        ]}
+      ]},
+      { "type": "text", "value": "{{battery.state}}", "style": "caption", "color": "muted", "align": "center", "maxLines": 1 }
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "v": 1,
+  "size": "medium",
+  "theme": { "bg": "#F7F7F5", "fg": "#151515", "accent": "#0F766E", "muted": "#8D8D88", "radius": 24 },
+  "data": {
+    "dxb": { "source": "clock", "tz": "Asia/Dubai", "label": "Dubai" },
+    "lon": { "source": "clock", "tz": "Europe/London", "label": "London" }
+  },
+  "root": {
+    "type": "row", "padding": 16, "gap": 8, "align": "center",
+    "children": [
+      { "type": "column", "grow": true, "align": "center", "children": [
+        { "type": "text", "value": "Kochi", "style": "label", "color": "accent", "align": "center" },
+        { "type": "text", "value": "{{time.hm}}", "style": "headline", "align": "center", "maxLines": 1 },
+        { "type": "text", "value": "{{date.weekday_short}}", "style": "caption", "color": "muted", "align": "center" }
+      ]},
+      { "type": "column", "grow": true, "align": "center", "children": [
+        { "type": "text", "value": "{{dxb.label}}", "style": "label", "color": "accent", "align": "center" },
+        { "type": "text", "value": "{{dxb.hm}}", "style": "headline", "align": "center", "maxLines": 1 },
+        { "type": "text", "value": "{{dxb.weekday_short}}", "style": "caption", "color": "muted", "align": "center" }
+      ]},
+      { "type": "column", "grow": true, "align": "center", "children": [
+        { "type": "text", "value": "{{lon.label}}", "style": "label", "color": "accent", "align": "center" },
+        { "type": "text", "value": "{{lon.hm}}", "style": "headline", "align": "center", "maxLines": 1 },
+        { "type": "text", "value": "{{lon.weekday_short}}", "style": "caption", "color": "muted", "align": "center" }
+      ]}
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "v": 1,
+  "size": "small",
+  "theme": { "bg": "#05010D", "fg": "#F0E6FF", "accent": "#FF2BD6", "muted": "#3A2A55", "radius": 30 },
+  "root": {
+    "type": "stack", "align": "center", "padding": 12,
+    "children": [
+      { "type": "column", "align": "center", "arrange": "center", "gap": 2, "fill": true, "radius": 22, "bg": "#140A26", "padding": 12, "children": [
+        { "type": "row", "gap": 4, "children": [
+          { "type": "shape", "shape": "dot", "size": 6, "color": "accent" },
+          { "type": "shape", "shape": "dot", "size": 6, "color": "#22D3EE" },
+          { "type": "shape", "shape": "dot", "size": 6, "color": "#A3E635" }
+        ]},
+        { "type": "text", "value": "{{time.hm12}}", "style": "headline", "color": "accent", "align": "center", "maxLines": 1 },
+        { "type": "text", "value": "{{time.ampm}} · {{date.weekday_short}}", "style": "label", "color": "#22D3EE", "align": "center" }
+      ]}
+    ]
+  }
+}

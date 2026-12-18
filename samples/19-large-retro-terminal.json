@@ -1,0 +1,20 @@
+{
+  "v": 1,
+  "size": "large",
+  "theme": { "bg": "#0A0F0A", "fg": "#39FF14", "accent": "#39FF14", "muted": "#1E4D1A", "font": "mono", "radius": 12 },
+  "root": {
+    "type": "column", "padding": 18, "gap": 6,
+    "children": [
+      { "type": "text", "value": "> dotspec --status", "style": "caption", "color": "muted" },
+      { "type": "shape", "shape": "line", "size": 1, "color": "muted", "fill": true },
+      { "type": "text", "value": "TIME    {{time.hm}}", "style": "title", "maxLines": 1 },
+      { "type": "text", "value": "DATE    {{date.year}}-{{date.month_num}}-{{date.day2}}", "style": "title", "maxLines": 1 },
+      { "type": "text", "value": "DAY     {{date.weekday}}", "style": "title", "maxLines": 1 },
+      { "type": "text", "value": "BATT    {{battery.level}}%", "style": "title", "maxLines": 1 },
+      { "type": "text", "value": "TEMP    {{weather.temp}}C", "style": "title", "maxLines": 1 },
+      { "type": "spacer" },
+      { "type": "shape", "shape": "line", "size": 1, "color": "muted", "fill": true },
+      { "type": "text", "value": "year {{date.year_progress_pct}}% complete_", "style": "caption" }
+    ]
+  }
+}

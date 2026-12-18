@@ -1,0 +1,92 @@
+{
+  "about": "Binding resolution cases. Every renderer must print exactly these strings for these inputs. 'device' is the render-time snapshot; 'data' is the spec's data sources; 'text' maps a template to the exact output; 'fraction' maps a progress value to a number (compare within 0.001); 'icon' maps an icon name to the resolved icon.",
+  "cases": [
+    {
+      "name": "Friday afternoon in Kochi",
+      "device": {
+        "now": "2026-12-18T08:35:00Z",
+        "zone": "Asia/Kolkata",
+        "batteryLevel": 82,
+        "charging": true,
+        "weather": { "tempC": 29, "highC": 31, "lowC": 24, "condition": "Light rain", "icon": "rain", "place": "Kochi" },
+        "quote": { "text": "Well begun is half done.", "author": "Aristotle" }
+      },
+      "data": {
+        "ny": { "source": "countdown", "to": "2027-01-01", "from": "2026-12-01", "label": "New Year" },
+        "dxb": { "source": "clock", "tz": "Asia/Dubai", "label": "Dubai" },
+        "ldn": { "source": "clock", "tz": "Europe/London" }
+      },
+      "text": {
+        "{{time.hm}}": "14:05",
+        "{{time.hm12}} {{time.ampm}}": "2:05 PM",
+        "{{time.hour}}h{{time.minute}}": "14h05",
+        "{{time.hour12}}": "2",
+        "{{date.weekday}} {{date.day}} {{date.month}} {{date.year}}": "Friday 18 December 2026",
+        "{{date.weekday_short}}, {{date.month_short}} {{date.day2}}": "Fri, Dec 18",
+        "{{date.month_num}}-{{date.day2}}": "12-18",
+        "{{date.weekday_ml}} {{date.month_ml}}": "വെള്ളി ഡിസംബർ",
+        "{{date.weekday_hi}} {{date.month_hi}}": "शुक्रवार दिसंबर",
+        "{{date.weekday_ta}} {{date.month_ta}}": "வெள்ளி டிசம்பர்",
+        "{{date.day_of_year}}": "352",
+        "{{date.year_progress}} {{date.year_progress_pct}}%": "0.96 96%",
+        "{{date.month_progress}}": "0.57",
+        "{{date.day_progress}} {{date.day_progress_pct}}%": "0.59 58%",
+        "{{battery.level}}% {{battery.state}}": "82% Charging",
+        "{{battery.fraction}}": "0.82",
+        "{{weather.temp}}° {{weather.condition}}, {{weather.place}}": "29° Light rain, Kochi",
+        "H {{weather.high}} L {{weather.low}}": "H 31 L 24",
+        "“{{quote.text}}” {{quote.author}}": "“Well begun is half done.” Aristotle",
+        "{{ny.days}} days to {{ny.label}}": "14 days to New Year",
+        "{{ny.weeks}} weeks, {{ny.date}}": "2 weeks, 1 Jan",
+        "{{ny.progress}} {{ny.progress_pct}}%": "0.55 54%",
+        "{{dxb.label}} {{dxb.hm}} {{dxb.weekday_short}}": "Dubai 12:35 Fri",
+        "{{ldn.label}} {{ldn.hm12}} {{ldn.ampm}}": "London 8:35 AM",
+        "{{ny.nope}}|{{nope.days}}": "|",
+        "plain text": "plain text",
+        "{{ spaced.out }}": ""
+      },
+      "fraction": {
+        "0.5": 0.5,
+        "1": 1.0,
+        "3": 1.0,
+        "{{battery.fraction}}": 0.82,
+        "{{date.day_progress}}": 0.58681,
+        "{{date.year_progress}}": 0.96325,
+        "{{ny.progress}}": 0.54839,
+        "{{weather.temp}}": 0.0
+      },
+      "icon": {
+        "heart": "heart",
+        "{{weather.icon}}": "rain"
+      }
+    },
+    {
+      "name": "No battery, weather or quote yet",
+      "device": { "now": "2026-12-18T08:35:00Z", "zone": "Asia/Kolkata" },
+      "data": {},
+      "text": {
+        "{{battery.level}}% {{weather.temp}}°": "--% --°",
+        "[{{battery.state}}][{{weather.condition}}][{{weather.place}}][{{quote.text}}]": "[][][][]"
+      },
+      "fraction": { "{{battery.fraction}}": 0.0 },
+      "icon": { "{{weather.icon}}": "cloud" }
+    },
+    {
+      "name": "Just after midnight on a leap day in New York",
+      "device": { "now": "2028-02-29T05:07:00Z", "zone": "America/New_York", "batteryLevel": 5 },
+      "data": {
+        "past": { "source": "countdown", "to": "2028-01-01", "label": "Done" },
+        "tyo": { "source": "clock", "tz": "Asia/Tokyo" }
+      },
+      "text": {
+        "{{time.hm}} {{time.hm12}} {{time.ampm}}": "00:07 12:07 AM",
+        "{{date.weekday}} {{date.day}} {{date.month_short}}": "Tuesday 29 Feb",
+        "{{date.day_of_year}}": "60",
+        "{{past.days}} {{past.weeks}}": "0 0",
+        "{{tyo.label}} {{tyo.hm}} {{tyo.weekday_short}}": "Tokyo 14:07 Tue",
+        "{{battery.level}}%{{battery.state}}": "5%"
+      },
+      "fraction": { "{{battery.fraction}}": 0.05 }
+    }
+  ]
+}

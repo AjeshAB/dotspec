@@ -1,0 +1,22 @@
+{
+  "v": 1,
+  "size": "medium",
+  "theme": { "bg": "#0B1C2C", "fg": "#E6F1FB", "accent": "#7DD3FC", "muted": "#5B7A96", "radius": 24 },
+  "root": {
+    "type": "row", "padding": 16, "gap": 14, "align": "center",
+    "children": [
+      { "type": "icon", "name": "{{weather.icon}}", "size": 56, "color": "accent" },
+      { "type": "column", "grow": true, "children": [
+        { "type": "text", "value": "{{weather.temp}}°", "style": "display", "maxLines": 1 },
+        { "type": "text", "value": "{{weather.condition}}", "style": "body", "maxLines": 1 }
+      ]},
+      { "type": "column", "align": "end", "gap": 4, "children": [
+        { "type": "row", "gap": 4, "children": [
+          { "type": "icon", "name": "pin", "size": 14, "color": "muted" },
+          { "type": "text", "value": "{{weather.place}}", "style": "caption", "color": "muted", "maxLines": 1 }
+        ]},
+        { "type": "text", "value": "H {{weather.high}}°  L {{weather.low}}°", "style": "caption", "maxLines": 1 }
+      ]}
+    ]
+  }
+}

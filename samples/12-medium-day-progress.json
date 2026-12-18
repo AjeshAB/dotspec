@@ -1,0 +1,18 @@
+{
+  "v": 1,
+  "size": "medium",
+  "theme": { "bg": "#18181B", "fg": "#FAFAFA", "accent": "#F59E0B", "muted": "#3F3F46", "radius": 24 },
+  "root": {
+    "type": "column", "padding": 16, "gap": 10,
+    "children": [
+      { "type": "row", "align": "center", "children": [
+        { "type": "text", "value": "{{time.hm}}", "style": "headline", "maxLines": 1 },
+        { "type": "spacer" },
+        { "type": "text", "value": "{{date.weekday}}, {{date.day}} {{date.month_short}}", "style": "caption", "color": "accent" }
+      ]},
+      { "type": "spacer" },
+      { "type": "progress", "kind": "bar", "value": "{{date.day_progress}}", "thickness": 10, "fill": true },
+      { "type": "text", "value": "{{date.day_progress_pct}}% of today is gone", "style": "caption", "color": "#A1A1AA" }
+    ]
+  }
+}

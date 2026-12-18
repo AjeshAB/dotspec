@@ -1,0 +1,29 @@
+{
+  "v": 1,
+  "size": "large",
+  "theme": { "bg": "#FAFAF9", "fg": "#1C1917", "accent": "#E11D48", "muted": "#E7E5E4", "radius": 28 },
+  "root": {
+    "type": "column", "padding": 20, "gap": 8,
+    "children": [
+      { "type": "text", "value": "Time left", "style": "headline", "maxLines": 1 },
+      { "type": "spacer", "size": 8 },
+      { "type": "row", "children": [
+        { "type": "text", "value": "Today", "style": "caption" }, { "type": "spacer" },
+        { "type": "text", "value": "{{date.day_progress_pct}}%", "style": "caption", "color": "accent" }
+      ]},
+      { "type": "progress", "kind": "bar", "value": "{{date.day_progress}}", "thickness": 10, "fill": true },
+      { "type": "row", "children": [
+        { "type": "text", "value": "{{date.month}}", "style": "caption" }, { "type": "spacer" },
+        { "type": "icon", "name": "calendar", "size": 14, "color": "accent" }
+      ]},
+      { "type": "progress", "kind": "bar", "value": "{{date.month_progress}}", "thickness": 10, "fill": true, "color": "#F97316" },
+      { "type": "row", "children": [
+        { "type": "text", "value": "{{date.year}}", "style": "caption" }, { "type": "spacer" },
+        { "type": "text", "value": "{{date.year_progress_pct}}%", "style": "caption", "color": "accent" }
+      ]},
+      { "type": "progress", "kind": "bar", "value": "{{date.year_progress}}", "thickness": 10, "fill": true, "color": "#0EA5E9" },
+      { "type": "spacer" },
+      { "type": "text", "value": "Make it count.", "style": "body", "color": "#78716C" }
+    ]
+  }
+}

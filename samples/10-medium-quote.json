@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "size": "medium",
+  "theme": { "bg": "#FDF6E3", "fg": "#3B3024", "accent": "#B45309", "muted": "#A8977E", "font": "serif", "radius": 22 },
+  "root": {
+    "type": "column", "padding": 18, "gap": 8, "arrange": "center",
+    "children": [
+      { "type": "text", "value": "“{{quote.text}}”", "style": "title", "maxLines": 3 },
+      { "type": "row", "gap": 8, "children": [
+        { "type": "shape", "shape": "line", "size": 2, "width": 20, "color": "accent" },
+        { "type": "text", "value": "{{quote.author}}", "style": "caption", "color": "accent", "maxLines": 1 }
+      ]}
+    ]
+  }
+}

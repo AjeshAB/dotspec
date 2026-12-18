@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "size": "small",
+  "theme": { "bg": "#1B1035", "fg": "#FFFFFF", "accent": "#FFC857", "muted": "#9F8FD0", "radius": 26 },
+  "data": { "ny": { "source": "countdown", "to": "2027-01-01", "label": "New Year" } },
+  "root": {
+    "type": "column", "padding": 16, "align": "start",
+    "children": [
+      { "type": "icon", "name": "sparkle", "size": 22, "color": "accent" },
+      { "type": "spacer" },
+      { "type": "text", "value": "{{ny.days}}", "style": "display", "maxLines": 1 },
+      { "type": "text", "value": "days to {{ny.label}}", "style": "caption", "color": "muted" }
+    ]
+  }
+}
