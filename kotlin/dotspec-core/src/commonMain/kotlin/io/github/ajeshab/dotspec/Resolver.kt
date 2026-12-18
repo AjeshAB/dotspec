@@ -123,6 +123,16 @@ class BindingResolver(private val spec: DotSpec, private val device: DeviceSnaps
         }
     }
 
+    /**
+     * Hour (0 to 23) and minute now, for analog clocks. [zone] names a clock data source;
+     * null, or a source with an unknown time zone, uses the device's own zone.
+     */
+    fun hourMinute(zone: String? = null): Pair<Int, Int> {
+        val tz = (zone?.let { spec.data[it] } as? ClockSource)?.let { runCatching { TimeZone.of(it.tz) }.getOrNull() }
+        val t = if (tz == null) local else device.now.toLocalDateTime(tz)
+        return t.hour to t.minute
+    }
+
     private fun timeField(t: LocalDateTime, f: String): String? = when (f) {
         "hm" -> "${pad2(t.hour)}:${pad2(t.minute)}"
         "hm12" -> "${hour12(t.hour)}:${pad2(t.minute)}"

@@ -80,6 +80,19 @@ class V2Test {
         assertEquals(listOf(1f, 1f, 1f, 0f, 0f, 0f, 0f, 0f, 0f, 0f), levels)
     }
 
+    @Test fun hourMinuteForAZone() {
+        val s = DotSpec(
+            v = 2, size = WidgetSize.SMALL, root = ClockNode(zone = "dubai"),
+            data = mapOf("dubai" to ClockSource("Asia/Dubai"), "bad" to ClockSource("Nowhere/Here")),
+        )
+        @OptIn(kotlin.time.ExperimentalTime::class)
+        val device = DeviceSnapshot(kotlin.time.Instant.parse("2026-12-18T08:35:00Z"), kotlinx.datetime.TimeZone.of("Asia/Kolkata"))
+        val r = BindingResolver(s, device)
+        assertEquals(12 to 35, r.hourMinute("dubai"))
+        assertEquals(14 to 5, r.hourMinute(null))
+        assertEquals(14 to 5, r.hourMinute("bad"))
+    }
+
     @Test fun volatilitiesOfNewNodes() {
         val s = spec(ColumnNode(listOf(DotMatrixNode("{{time.hm}}"), ClockNode())))
         assertEquals(setOf(Volatility.MINUTE, Volatility.CLOCK), s.volatilities())
