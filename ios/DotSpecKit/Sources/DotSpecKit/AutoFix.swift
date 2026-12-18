@@ -200,6 +200,12 @@ public enum DotSpecAutoFix {
                 clamp(&n, "cell", "\(p).cell", Limits.cell)
                 clamp(&n, "gap", "\(p).gap", 0...Limits.cellGapMax)
                 clamp(&n, "speed", "\(p).speed", Limits.gameSpeed)
+            case "html":
+                clamp(&n, "height", "\(p).height", Limits.box)
+                if let label = n["label"] as? String, label.utf16.count > Limits.labelMaxLen {
+                    n["label"] = Self.truncate(label, Limits.labelMaxLen)
+                    fixes.append("\(p).label truncated to \(Limits.labelMaxLen) characters")
+                }
             case "image":
                 clamp(&n, "width", "\(p).width", Limits.box)
                 clamp(&n, "height", "\(p).height", Limits.box)

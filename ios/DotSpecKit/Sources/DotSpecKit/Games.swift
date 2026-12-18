@@ -17,7 +17,8 @@ public struct GameCell: Codable, Hashable, Sendable {
 
 /// Everything about one game in progress. Hosts keep it between taps and hand it back to the view.
 public struct GameState: Codable, Equatable, Sendable {
-    public var kind: GameKind
+    /// The built-in game, or nil for a v3 game played from rules.
+    public var kind: GameKind?
     public var cols: Int
     public var rows: Int
     /// Random-number state; the same seed always plays out the same way.
@@ -37,8 +38,23 @@ public struct GameState: Codable, Equatable, Sendable {
     public var ship = 0
     public var enemies: [GameCell] = []
     public var shots: [GameCell] = []
+    // v3 rules games. snake holds the player: its head, then its tail.
+    /// True when the game ended in a win.
+    public var won = false
+    /// Things on the board, in the order they appeared.
+    public var ents: [GameEnt] = []
+    /// Tail cells still to grow.
+    public var grow = 0
+    /// Which rules this state was started from (see `Games.matches`).
+    public var sig: String?
+    /// Value rules that have fired, one bit each.
+    public var fired = 0
+    /// Speed set by a value rule; 0 means the node's speed.
+    public var speed = 0
+    /// Spawn intervals changed by value rules, one per spawn; -1 keeps the rules' own.
+    public var rates: [Int] = []
 
-    public init(kind: GameKind, cols: Int, rows: Int, seed: Int64, best: Int = 0) {
+    public init(kind: GameKind?, cols: Int, rows: Int, seed: Int64, best: Int = 0) {
         self.kind = kind
         self.cols = cols
         self.rows = rows
@@ -46,12 +62,15 @@ public struct GameState: Codable, Equatable, Sendable {
         self.best = best
     }
 
-    enum CodingKeys: String, CodingKey { case kind, cols, rows, seed, tick, score, best, over, lives, snake, dir, next, food, ship, enemies, shots }
+    enum CodingKeys: String, CodingKey {
+        case kind, cols, rows, seed, tick, score, best, over, lives, snake, dir, next, food, ship, enemies, shots
+        case won, ents, grow, sig, fired, speed, rates
+    }
 
     // Kotlin leaves out fields that hold their default, so every field but the first four is optional.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        kind = try c.decode(GameKind.self, forKey: .kind)
+        kind = try c.decodeIfPresent(GameKind.self, forKey: .kind)
         cols = try c.decode(Int.self, forKey: .cols)
         rows = try c.decode(Int.self, forKey: .rows)
         seed = try c.decode(Int64.self, forKey: .seed)
@@ -67,7 +86,47 @@ public struct GameState: Codable, Equatable, Sendable {
         ship = try c.decodeIfPresent(Int.self, forKey: .ship) ?? 0
         enemies = try c.decodeIfPresent([GameCell].self, forKey: .enemies) ?? []
         shots = try c.decodeIfPresent([GameCell].self, forKey: .shots) ?? []
+        won = try c.decodeIfPresent(Bool.self, forKey: .won) ?? false
+        ents = try c.decodeIfPresent([GameEnt].self, forKey: .ents) ?? []
+        grow = try c.decodeIfPresent(Int.self, forKey: .grow) ?? 0
+        sig = try c.decodeIfPresent(String.self, forKey: .sig)
+        fired = try c.decodeIfPresent(Int.self, forKey: .fired) ?? 0
+        speed = try c.decodeIfPresent(Int.self, forKey: .speed) ?? 0
+        rates = try c.decodeIfPresent([Int].self, forKey: .rates) ?? []
     }
+}
+
+/// v3: one thing on the board. t is its index in the rules' things.
+public struct GameEnt: Codable, Hashable, Sendable {
+    public var t: Int
+    public var x: Int
+    public var y: Int
+    public var dx = 0
+    public var dy = 0
+    /// Where it was before its last move, to catch two things passing each other.
+    public var px: Int
+    public var py: Int
+    public init(t: Int, x: Int, y: Int, dx: Int = 0, dy: Int = 0, px: Int? = nil, py: Int? = nil) {
+        self.t = t; self.x = x; self.y = y; self.dx = dx; self.dy = dy; self.px = px ?? x; self.py = py ?? y
+    }
+    enum CodingKeys: String, CodingKey { case t, x, y, dx, dy, px, py }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        t = try c.decode(Int.self, forKey: .t)
+        x = try c.decode(Int.self, forKey: .x)
+        y = try c.decode(Int.self, forKey: .y)
+        dx = try c.decodeIfPresent(Int.self, forKey: .dx) ?? 0
+        dy = try c.decodeIfPresent(Int.self, forKey: .dy) ?? 0
+        px = try c.decodeIfPresent(Int.self, forKey: .px) ?? x
+        py = try c.decodeIfPresent(Int.self, forKey: .py) ?? y
+    }
+}
+
+/// How one palette entry of a game is drawn.
+public struct GameSprite: Sendable, Equatable {
+    public var color: String
+    public var shape: CellShape
+    public var opacity: Double = 1.0
 }
 
 /// What is drawn in one cell.
@@ -95,8 +154,10 @@ public enum Games {
         return found
     }
 
+    /// A new game for `node`.
     public static func start(_ node: GameNode, seed: Int64 = 1, best: Int = 0) -> GameState {
-        start(kind: node.kind, cols: node.cols, rows: node.rows, seed: seed, best: best)
+        if let rules = node.rules { return GameEngine.start(rules, node.cols, node.rows, seed, best) }
+        return start(kind: node.kind ?? .snake, cols: node.cols, rows: node.rows, seed: seed, best: best)
     }
 
     public static func start(kind: GameKind, cols: Int, rows: Int, seed: Int64 = 1, best: Int = 0) -> GameState {
@@ -118,7 +179,71 @@ public enum Games {
 
     /// True when `state` belongs to `node` (same game and board), so a host can keep using it.
     public static func matches(_ state: GameState, _ node: GameNode) -> Bool {
-        state.kind == node.kind && state.cols == node.cols && state.rows == node.rows
+        guard state.cols == node.cols, state.rows == node.rows else { return false }
+        guard let rules = node.rules else { return state.kind == (node.kind ?? .snake) }
+        return state.kind == nil && state.sig == GameEngine.sig(rules) && state.ents.allSatisfy { rules.things.indices.contains($0.t) }
+    }
+
+    /// The buttons `node` shows, in order.
+    public static func moves(_ node: GameNode) -> [GameMove] {
+        if let rules = node.rules { return GameEngine.moves(rules) }
+        return moves(node.kind ?? .snake)
+    }
+
+    /// One turn of `node`'s game: the move, then one tick. A finished game starts again.
+    public static func step(_ state: GameState, _ node: GameNode, _ move: GameMove) -> GameState {
+        guard let rules = node.rules else { return step(state, move) }
+        return state.over ? GameEngine.restart(state, rules) : GameEngine.tick(GameEngine.steer(state, rules, move), rules)
+    }
+
+    /// A button press on `node`'s game without letting time pass. A finished game starts again.
+    public static func steer(_ state: GameState, _ node: GameNode, _ move: GameMove) -> GameState {
+        guard let rules = node.rules else { return steer(state, move) }
+        return GameEngine.steer(state, rules, move)
+    }
+
+    /// Lets one unit of time pass in `node`'s game.
+    public static func tick(_ state: GameState, _ node: GameNode) -> GameState {
+        guard let rules = node.rules else { return tick(state) }
+        return GameEngine.tick(state, rules)
+    }
+
+    /// How each palette entry of `node` is drawn; `paint` gives every cell's entry (1-based, 0 is empty).
+    public static func palette(_ node: GameNode) -> [GameSprite] {
+        guard let rules = node.rules else {
+            return [
+                GameSprite(color: node.color, shape: node.shape, opacity: 0.6), // body
+                GameSprite(color: node.color, shape: node.shape), // head
+                GameSprite(color: node.target, shape: node.shape), // target
+                GameSprite(color: node.color, shape: node.shape), // shot
+            ]
+        }
+        return rules.things.map {
+            GameSprite(color: $0.color, shape: $0.shape ?? node.shape, opacity: min(max($0.opacity, Limits.gameOpacityMin), 1.0))
+        }
+    }
+
+    /// The palette entry drawn in each cell, row by row: 0 is empty, n is palette(node)[n - 1].
+    public static func paint(_ state: GameState, _ node: GameNode) -> [Int] {
+        if let rules = node.rules { return GameEngine.cells(state, rules) }
+        return cells(state).map(\.rawValue)
+    }
+
+    /// The short line under `node`'s board.
+    public static func status(_ state: GameState, _ node: GameNode) -> String {
+        guard let rules = node.rules else { return status(state) }
+        if state.over && state.won { return "WIN \(state.score)" }
+        if state.over { return "OVER \(state.score)" }
+        if rules.lives > 1 { return "\(state.score) " + String(repeating: "+", count: min(max(state.lives, 0), Limits.gameLivesMax)) }
+        return "\(state.score)"
+    }
+
+    /// Seconds between ticks of `node`'s game in apps, counting value rules and faster.
+    public static func tickSeconds(_ state: GameState, _ node: GameNode) -> Double {
+        guard let rules = node.rules else { return tickSeconds(node.speed) }
+        let base = state.speed > 0 ? state.speed : node.speed
+        let bonus = rules.faster > 0 ? state.score / rules.faster : 0
+        return tickSeconds(min(max(base + bonus, Limits.gameSpeed.lowerBound), Limits.gameSpeed.upperBound))
     }
 
     /// The buttons a game shows, in order.
@@ -136,14 +261,16 @@ public enum Games {
 
     /// One turn: the move, then one tick. A finished game starts again on any move.
     public static func step(_ state: GameState, _ move: GameMove) -> GameState {
-        state.over ? restart(state) : tick(steer(state, move))
+        if state.kind == nil { return state }
+        return state.over ? restart(state) : tick(steer(state, move))
     }
 
     /// Applies a button press without letting time pass. A finished game starts again.
     public static func steer(_ state: GameState, _ move: GameMove) -> GameState {
+        guard let kind = state.kind else { return state }
         if state.over { return restart(state) }
         var s = state
-        switch state.kind {
+        switch kind {
         case .snake:
             switch move {
             case .up, .down, .left, .right:
@@ -165,8 +292,8 @@ public enum Games {
 
     /// Lets one unit of time pass.
     public static func tick(_ state: GameState) -> GameState {
-        if state.over { return state }
-        switch state.kind {
+        guard let kind = state.kind, !state.over else { return state }
+        switch kind {
         case .snake: return tickSnake(state)
         case .shooter: return tickShooter(state)
         }
@@ -179,6 +306,7 @@ public enum Games {
             if c.x >= 0, c.x < state.cols, c.y >= 0, c.y < state.rows { out[c.y * state.cols + c.x] = kind }
         }
         switch state.kind {
+        case nil: break
         case .snake:
             if let f = state.food { put(f, .target) }
             state.snake.dropFirst().forEach { put($0, .body) }
@@ -214,7 +342,7 @@ public enum Games {
     // MARK: rules
 
     private static func restart(_ state: GameState) -> GameState {
-        start(kind: state.kind, cols: state.cols, rows: state.rows, seed: next(state.seed), best: max(state.best, state.score))
+        start(kind: state.kind ?? .snake, cols: state.cols, rows: state.rows, seed: next(state.seed), best: max(state.best, state.score))
     }
 
     private static func tickSnake(_ s: GameState) -> GameState {
@@ -317,7 +445,7 @@ public enum Games {
         }
     }
 
-    private static func mod(_ a: Int, _ m: Int) -> Int { ((a % m) + m) % m }
+    static func mod(_ a: Int, _ m: Int) -> Int { ((a % m) + m) % m }
 
     /// A random free cell, scanning forward from a random start so it always ends.
     private static func freeCell(_ seed: Int64, _ cols: Int, _ rows: Int, _ taken: Set<GameCell>) -> (GameCell?, Int64) {

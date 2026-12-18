@@ -14,7 +14,7 @@ final class ConformanceTests: XCTestCase {
         let files = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "json" }
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
-        XCTAssertEqual(files.count, 31)
+        XCTAssertEqual(files.count, 37)
         for file in files {
             let (spec, result) = DotSpecValidator.validate(json: try Data(contentsOf: file))
             XCTAssertNotNil(spec, file.lastPathComponent)
@@ -64,7 +64,7 @@ final class ConformanceTests: XCTestCase {
     func testEveryInvalidCaseFailsWithItsCode() throws {
         let data = try Data(contentsOf: Self.repoRoot.appendingPathComponent("conformance/invalid.json"))
         let cases = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
-        XCTAssertEqual(cases.count, 45)
+        XCTAssertEqual(cases.count, 72)
         for c in cases {
             let name = c["name"] as? String ?? "?"
             let expect = try XCTUnwrap(c["expect"] as? String)

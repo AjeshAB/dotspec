@@ -19,7 +19,7 @@ public struct ValidationResult: Sendable {
 
 public enum DotSpecValidator {
     private static let reserved = Set(Bindings.globals.keys)
-    private static let dataKey = try! NSRegularExpression(pattern: "^[a-z][a-z0-9_]{0,15}$")
+    static let dataKey = try! NSRegularExpression(pattern: "^[a-z][a-z0-9_]{0,15}$")
     private static let urlLike = try! NSRegularExpression(
         pattern: #"(://|www\.|\b[a-z0-9-]+\.(com|net|org|in|io|app|xyz|me|co|ly|link|gg|tv)\b)"#,
         options: [.caseInsensitive]
@@ -41,10 +41,17 @@ public enum DotSpecValidator {
         func err(_ p: String, _ code: String, _ msg: String) { issues.append(Issue(path: p, code: code, message: msg, severity: .error)) }
 
         if spec.v < Limits.v1 || spec.v > Limits.version {
-            err("$.v", "version", "Unknown DotSpec version \(spec.v); use 1 or \(Limits.version).")
-        } else if spec.v < 2 {
-            for f in Versions.v2Features(spec) {
-                err(f.path, "version", "This uses \(f.what), which needs DotSpec v2; set \"v\": 2.")
+            err("$.v", "version", "Unknown DotSpec version \(spec.v); use 1, 2 or \(Limits.version).")
+        } else {
+            if spec.v < 2 {
+                for f in Versions.v2Features(spec) {
+                    err(f.path, "version", "This uses \(f.what), which needs DotSpec v2; set \"v\": 2.")
+                }
+            }
+            if spec.v < 3 {
+                for f in Versions.v3Features(spec) {
+                    err(f.path, "version", "This uses \(f.what), which needs DotSpec v3; set \"v\": 3.")
+                }
             }
         }
 
@@ -85,6 +92,8 @@ public enum DotSpecValidator {
             }
         }
 
+        if let tap = spec.tap { checkTap(spec, tap, "$.tap", &issues) }
+
         var count = 0, maxDepth = 0
         func visit(_ node: Node, _ path: String, _ depth: Int) {
             count += 1
@@ -101,6 +110,9 @@ public enum DotSpecValidator {
         var games = 0
         spec.root.walk { node, _ in if case .game = node { games += 1 } }
         if games > Limits.maxGames { err("$.root", "games", "A widget can have only one game node (found \(games)).") }
+        var pages = 0
+        spec.root.walk { node, _ in if case .html = node { pages += 1 } }
+        if pages > Limits.maxHtml { err("$.root", "html", "A widget can have only one html node (found \(pages)).") }
         if maxDepth > Limits.maxDepth { err("$.root", "depth", "Tree is \(maxDepth) levels deep; the limit is \(Limits.maxDepth).") }
         return ValidationResult(issues: issues)
     }
@@ -132,6 +144,7 @@ public enum DotSpecValidator {
             range(&issues, "\(path).borderWidth", c.borderWidth, Limits.border)
             if let w = c.width { range(&issues, "\(path).width", w, Limits.box) }
             if let h = c.height { range(&issues, "\(path).height", h, Limits.box) }
+            if let tap = c.tap { checkTap(spec, tap, "\(path).tap", &issues) }
         }
 
         switch node {
@@ -245,6 +258,14 @@ public enum DotSpecValidator {
             color("\(path).color", n.color)
             color("\(path).target", n.target)
             color("\(path).track", n.track)
+            switch (n.kind, n.rules) {
+            case (nil, nil): err(path, "game", "A game needs kind (snake or shooter) or rules (v3).")
+            case (.some, .some): err(path, "game", "Use kind or rules, not both.")
+            default: break
+            }
+            if let rules = n.rules { checkRules(rules, n.cols, n.rows, "\(path).rules", &issues) }
+        case .html(let n):
+            checkHtml(n, path, &issues)
         case .image(let n):
             if !matches(dataKey, n.src) {
                 err("\(path).src", "image_src", "src is a key the app supplies a picture for: lowercase letters, digits and _, up to 16 chars. Links are not allowed.")
@@ -279,7 +300,7 @@ public enum DotSpecValidator {
         return false
     }
 
-    private static func template(_ spec: DotSpec, _ path: String, _ value: String, _ issues: inout [Issue]) {
+    static func template(_ spec: DotSpec, _ path: String, _ value: String, _ issues: inout [Issue]) {
         let segments: [Segment]
         do { segments = try Templates.parse(value) } catch let e as Templates.ParseError {
             issues.append(Issue(path: path, code: "binding", message: e.message, severity: .error)); return
@@ -302,14 +323,14 @@ public enum DotSpecValidator {
         return "Namespaces: \((Bindings.globals.keys.sorted() + spec.data.map(\.key)).joined(separator: ", "))."
     }
 
-    private static func text(_ issues: inout [Issue], _ path: String, _ s: String, _ max: Int) {
+    static func text(_ issues: inout [Issue], _ path: String, _ s: String, _ max: Int) {
         let len = s.utf16.count // Kotlin String.length counts UTF-16 units.
         if len > max { issues.append(Issue(path: path, code: "length", message: "Text is \(len) characters; the limit is \(max).", severity: .error)) }
         if matches(urlLike, s) { issues.append(Issue(path: path, code: "url", message: "Links and web addresses are not allowed in widgets.", severity: .error)) }
         if matches(controlChars, s) { issues.append(Issue(path: path, code: "control_chars", message: "Remove control characters.", severity: .error)) }
     }
 
-    private static func range(_ issues: inout [Issue], _ path: String, _ v: Int, _ r: ClosedRange<Int>) {
+    static func range(_ issues: inout [Issue], _ path: String, _ v: Int, _ r: ClosedRange<Int>) {
         if !r.contains(v) { issues.append(Issue(path: path, code: "range", message: "Must be between \(r.lowerBound) and \(r.upperBound) (got \(v)).", severity: .error)) }
     }
 

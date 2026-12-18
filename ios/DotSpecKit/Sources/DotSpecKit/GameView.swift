@@ -24,23 +24,22 @@ struct GameBoardView: View {
     }
 
     private var board: some View {
-        let cells = Games.cells(state)
+        let cells = Games.paint(state, node)
+        let sprites = Games.palette(node)
         let cell = Double(node.cell), step = Double(node.cell + node.gap)
-        let main = ctx.color(node.color), target = ctx.color(node.target), track = ctx.color(node.track)
+        let track = ctx.color(node.track)
+        let colors = sprites.map { ctx.color($0.color).opacity($0.opacity) }
         let cols = state.cols, rows = state.rows
         return ZStack {
             Canvas { gc, _ in
                 for r in 0..<rows {
                     for c in 0..<cols {
-                        let color: Color
-                        switch cells[r * cols + c] {
-                        case .head, .shot: color = main
-                        case .body: color = main.opacity(0.6)
-                        case .target: color = target
-                        case .empty: color = track
-                        }
+                        let n = cells[r * cols + c]
+                        let lit = n > 0 && n <= sprites.count
+                        let color = lit ? colors[n - 1] : track
+                        let shape = lit ? sprites[n - 1].shape : node.shape
                         let rect = CGRect(x: Double(c) * step, y: Double(r) * step, width: cell, height: cell)
-                        let path = node.shape == .dot ? Path(ellipseIn: rect) : Path(roundedRect: rect, cornerRadius: cell / 4)
+                        let path = shape == .dot ? Path(ellipseIn: rect) : Path(roundedRect: rect, cornerRadius: cell / 4)
                         gc.fill(path, with: .color(color))
                     }
                 }
@@ -55,17 +54,17 @@ struct GameBoardView: View {
             }
         }
         .frame(width: max(boardSize.width, 1), height: max(boardSize.height, 1))
-        .accessibilityLabel(Games.status(state))
+        .accessibilityLabel(Games.status(state, node))
     }
 
     private var controls: some View {
         HStack(spacing: 4) {
-            Text(Games.status(state))
+            Text(Games.status(state, node))
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
                 .foregroundStyle(ctx.color(ctx.spec.theme.fg))
                 .lineLimit(1)
                 .padding(.trailing, 4)
-            ForEach(Games.moves(node.kind), id: \.self) { move in
+            ForEach(Games.moves(node), id: \.self) { move in
                 button(move)
             }
         }
@@ -114,31 +113,36 @@ struct PlayableGameView: View {
             node: node,
             ctx: ctx,
             state: current,
-            paused: playing ? nil : (current.over ? "OVER \(current.score) - TAP" : "TAP TO PLAY"),
+            paused: playing ? nil : (current.over ? "\(Games.status(current, node)) - TAP" : "TAP TO PLAY"),
             onMove: press
         )
         .contentShape(Rectangle())
-        .onTapGesture { press(node.kind == .shooter && playing ? .fire : .wait) }
+        .onTapGesture { press(moves.contains(.fire) && playing ? .fire : .wait) }
         .gesture(
             DragGesture(minimumDistance: 12).onEnded { value in
                 let dx = value.translation.width, dy = value.translation.height
                 if abs(dx) > abs(dy) {
                     press(dx > 0 ? .right : .left)
+                } else if moves.contains(.up) {
+                    press(dy > 0 ? .down : .up)
                 } else {
-                    press(node.kind == .snake ? (dy > 0 ? .down : .up) : .fire)
+                    press(.fire)
                 }
             }
         )
         .task(id: playing) {
             while playing, !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: UInt64(Games.tickSeconds(node.speed) * 1_000_000_000))
+                let seconds = Games.tickSeconds(state ?? start(), node)
+                try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
                 guard playing, !Task.isCancelled else { break }
-                let next = Games.tick(state ?? start())
+                let next = Games.tick(state ?? start(), node)
                 state = next
                 if next.over { playing = false }
             }
         }
     }
+
+    private var moves: [GameMove] { Games.moves(node) }
 
     private func start() -> GameState {
         if let g = ctx.game, Games.matches(g, node) { return g }
@@ -146,7 +150,7 @@ struct PlayableGameView: View {
     }
 
     private func press(_ move: GameMove) {
-        state = Games.steer(state ?? start(), move)
+        state = Games.steer(state ?? start(), node, move)
         playing = true
     }
 }

@@ -52,8 +52,25 @@ public enum Versions {
         return out
     }
 
+    /// Every v3 feature the spec uses: game rules, html nodes and tap actions. Empty means v2 is enough.
+    public static func v3Features(_ spec: DotSpec) -> [Feature] {
+        var out: [Feature] = []
+        func visit(_ node: Node, _ path: String) {
+            if case .game(let g) = node, g.rules != nil { out.append(Feature(path: "\(path).rules", what: "game rules")) }
+            if case .html = node { out.append(Feature(path: path, what: "html nodes")) }
+            if let c = node.container {
+                if c.tap != nil { out.append(Feature(path: "\(path).tap", what: "tap actions")) }
+                for (i, child) in c.children.enumerated() { visit(child, "\(path).children[\(i)]") }
+            }
+        }
+        if spec.tap != nil { out.append(Feature(path: "$.tap", what: "tap actions")) }
+        visit(spec.root, "$.root")
+        return out
+    }
+
     /// The lowest version that can describe this spec.
     public static func required(_ spec: DotSpec) -> Int {
+        if !v3Features(spec).isEmpty { return 3 }
         if !v2Features(spec).isEmpty { return 2 }
         var count = 0
         spec.root.walk { _, _ in count += 1 }
