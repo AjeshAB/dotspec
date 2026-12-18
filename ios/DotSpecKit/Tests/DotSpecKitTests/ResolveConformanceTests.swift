@@ -54,7 +54,7 @@ final class ResolveConformanceTests: XCTestCase {
 final class CatalogTests: XCTestCase {
     func testLoadsEverySample() {
         let entries = SpecCatalog.load(directory: ConformanceTests.repoRoot.appendingPathComponent("samples"))
-        XCTAssertEqual(entries.count, 20)
+        XCTAssertEqual(entries.count, 31)
         XCTAssertEqual(SpecCatalog.title("07-small-neon-time"), "Small neon time")
     }
 
