@@ -5,9 +5,13 @@ import Foundation
 // The same samples/ and conformance/invalid.json files test all three.
 
 public enum Limits {
-    public static let version = 1
+    /// The newest version this package reads. v1 specs stay valid.
+    public static let version = 2
+    public static let v1 = 1
     public static let maxDepth = 6
     public static let maxNodes = 30
+    public static let maxNodesV2 = 40
+    public static func maxNodes(_ v: Int) -> Int { v >= 2 ? maxNodesV2 : maxNodes }
     public static let maxChildren = 10
     public static let maxDataSources = 4
     public static let paddingMax = 32
@@ -24,6 +28,27 @@ public enum Limits {
     public static let shapeSize = 1...64
     public static let rect = 1...320
     public static let minContrast = 3.0
+    public static let gradientMaxColors = 3
+    public static let border = 1...4
+    public static let box = 1...360
+    public static let textSize = 8...120
+    public static let segmentsMax = 60
+    public static let chartValues = 2...32
+    public static let chartValueMax = 1_000_000.0
+    public static let chartSize = 16...240
+    public static let chartGapMax = 12
+    public static let chartRadiusMax = 16
+    public static let line = 1...8
+    public static let gridRowsMax = 16
+    public static let gridColsMax = 32
+    public static let gridMaxCells = 400
+    public static let cell = 2...32
+    public static let cellGapMax = 12
+    public static let dotMatrixMaxLen = 48
+    public static let dot = 1...12
+    public static let dotGapMax = 6
+    public static let clock = 32...240
+    public static let blurMax = 24
 }
 
 public struct DotSpec: Decodable, Sendable {
@@ -39,7 +64,7 @@ public struct DotSpec: Decodable, Sendable {
     public init(from decoder: Decoder) throws {
         try checkKeys(decoder, CodingKeys.self)
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        v = try c.decodeIfPresent(Int.self, forKey: .v) ?? Limits.version
+        v = try c.decodeIfPresent(Int.self, forKey: .v) ?? Limits.v1
         size = try c.decode(WidgetSize.self, forKey: .size)
         theme = try c.decodeIfPresent(Theme.self, forKey: .theme) ?? Theme()
         if c.contains(.data), try !c.decodeNil(forKey: .data) {
@@ -70,9 +95,11 @@ public struct Theme: Decodable, Sendable, Equatable {
     public var muted = "#8A8A90"
     public var font: FontToken = .sans
     public var radius = 24
+    /// v2: round the widget's corners fully (a circle on a square widget).
+    public var pill = false
 
     public init() {}
-    enum CodingKeys: String, CodingKey, CaseIterable { case bg, fg, accent, muted, font, radius }
+    enum CodingKeys: String, CodingKey, CaseIterable { case bg, fg, accent, muted, font, radius, pill }
     public init(from decoder: Decoder) throws {
         try checkKeys(decoder, CodingKeys.self)
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -82,6 +109,7 @@ public struct Theme: Decodable, Sendable, Equatable {
         muted = try c.decodeIfPresent(String.self, forKey: .muted) ?? muted
         font = try c.decodeIfPresent(FontToken.self, forKey: .font) ?? font
         radius = try c.decodeIfPresent(Int.self, forKey: .radius) ?? radius
+        pill = try c.decodeIfPresent(Bool.self, forKey: .pill) ?? false
     }
 }
 
@@ -123,7 +151,32 @@ public enum StackAlign: String, Decodable, Sendable {
     }
 }
 
-public enum ProgressKind: String, Decodable, Sendable { case bar, ring }
+public enum ProgressKind: String, Decodable, Sendable { case bar, ring, arc }
+
+/// v2 font weights.
+public enum FontWeightToken: String, Decodable, Sendable {
+    case thin, light, regular, medium, semibold, bold, black
+    public var value: Int {
+        switch self { case .thin: 100; case .light: 300; case .regular: 400; case .medium: 500; case .semibold: 600; case .bold: 700; case .black: 900 }
+    }
+}
+public enum ChartKind: String, Decodable, Sendable { case bar, line, area }
+public enum CellShape: String, Decodable, Sendable { case dot, square }
+public enum TickKind: String, Decodable, Sendable { case none, hours, minutes }
+public enum ImageFit: String, Decodable, Sendable { case cover, contain }
+
+/// v2 linear gradient. angle uses CSS rules: 0 runs bottom to top, 90 left to right, 180 top to bottom.
+public struct Gradient: Decodable, Sendable {
+    public var colors: [String]
+    public var angle = 180
+    enum CodingKeys: String, CodingKey, CaseIterable { case colors, angle }
+    public init(from decoder: Decoder) throws {
+        try checkKeys(decoder, CodingKeys.self)
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        colors = try c.decode([String].self, forKey: .colors)
+        angle = try c.decodeIfPresent(Int.self, forKey: .angle) ?? 180
+    }
+}
 public enum ShapeKind: String, Decodable, Sendable { case dot, line, rect }
 
 // MARK: Data sources
@@ -180,6 +233,11 @@ public indirect enum Node: Decodable, Sendable {
     case icon(IconNode)
     case progress(ProgressNode)
     case shape(ShapeNode)
+    case chart(ChartNode)
+    case grid(GridNode)
+    case dotmatrix(DotMatrixNode)
+    case clock(ClockNode)
+    case image(ImageNode)
 
     enum Tag: String, CodingKey { case type }
     public init(from decoder: Decoder) throws {
@@ -193,6 +251,11 @@ public indirect enum Node: Decodable, Sendable {
         case "icon": self = .icon(try IconNode(from: decoder))
         case "progress": self = .progress(try ProgressNode(from: decoder))
         case "shape": self = .shape(try ShapeNode(from: decoder))
+        case "chart": self = .chart(try ChartNode(from: decoder))
+        case "grid": self = .grid(try GridNode(from: decoder))
+        case "dotmatrix": self = .dotmatrix(try DotMatrixNode(from: decoder))
+        case "clock": self = .clock(try ClockNode(from: decoder))
+        case "image": self = .image(try ImageNode(from: decoder))
         default: throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Unknown node type \"\(type)\""))
         }
     }
@@ -209,6 +272,11 @@ public indirect enum Node: Decodable, Sendable {
         case .icon(let n): n.grow
         case .progress(let n): n.grow
         case .shape(let n): n.grow
+        case .chart(let n): n.grow
+        case .grid(let n): n.grow
+        case .dotmatrix(let n): n.grow
+        case .clock(let n): n.grow
+        case .image(let n): n.grow
         }
     }
 
@@ -220,6 +288,11 @@ public indirect enum Node: Decodable, Sendable {
         case .icon(let n): n.fill
         case .progress(let n): n.fill
         case .shape(let n): n.fill
+        case .chart(let n): n.fill
+        case .grid(let n): n.fill
+        case .dotmatrix(let n): n.fill
+        case .clock(let n): n.fill
+        case .image(let n): n.fill
         }
     }
 
@@ -245,9 +318,31 @@ public struct Container: Sendable {
     public var radius = 0
     public var grow = false
     public var fill = false
+    // v2
+    public var padTop: Int?
+    public var padBottom: Int?
+    public var padStart: Int?
+    public var padEnd: Int?
+    public var gradient: Gradient?
+    public var border: String?
+    public var borderWidth = 1
+    public var pill = false
+    public var width: Int?
+    public var height: Int?
 
-    enum CodingKeys: String, CodingKey, CaseIterable { case type, children, padding, gap, align, arrange, bg, radius, grow, fill }
-    enum StackKeys: String, CodingKey, CaseIterable { case type, children, padding, align, bg, radius, grow, fill }
+    /// Per-side padding: a side's own value, else padding.
+    public var insets: (top: Int, end: Int, bottom: Int, start: Int) {
+        (padTop ?? padding, padEnd ?? padding, padBottom ?? padding, padStart ?? padding)
+    }
+
+    enum CodingKeys: String, CodingKey, CaseIterable {
+        case type, children, padding, gap, align, arrange, bg, radius, grow, fill
+        case padTop, padBottom, padStart, padEnd, gradient, border, borderWidth, pill, width, height
+    }
+    enum StackKeys: String, CodingKey, CaseIterable {
+        case type, children, padding, align, bg, radius, grow, fill
+        case padTop, padBottom, padStart, padEnd, gradient, border, borderWidth, pill, width, height
+    }
 
     init(from decoder: Decoder, kind: Kind) throws {
         self.kind = kind
@@ -259,6 +354,16 @@ public struct Container: Sendable {
         radius = try c.decodeIfPresent(Int.self, forKey: .radius) ?? 0
         grow = try c.decodeIfPresent(Bool.self, forKey: .grow) ?? false
         fill = try c.decodeIfPresent(Bool.self, forKey: .fill) ?? false
+        padTop = try c.decodeIfPresent(Int.self, forKey: .padTop)
+        padBottom = try c.decodeIfPresent(Int.self, forKey: .padBottom)
+        padStart = try c.decodeIfPresent(Int.self, forKey: .padStart)
+        padEnd = try c.decodeIfPresent(Int.self, forKey: .padEnd)
+        gradient = try c.decodeIfPresent(Gradient.self, forKey: .gradient)
+        border = try c.decodeIfPresent(String.self, forKey: .border)
+        borderWidth = try c.decodeIfPresent(Int.self, forKey: .borderWidth) ?? 1
+        pill = try c.decodeIfPresent(Bool.self, forKey: .pill) ?? false
+        width = try c.decodeIfPresent(Int.self, forKey: .width)
+        height = try c.decodeIfPresent(Int.self, forKey: .height)
         switch kind {
         case .stack:
             align = .center
@@ -292,9 +397,12 @@ public struct TextNode: Decodable, Sendable {
     public var align: Align = .start
     public var maxLines = 2
     public var font: FontToken?
+    public var weight: FontWeightToken?
+    public var size: Int?
+    public var strike = false
     public var grow = false
     public var fill = false
-    enum CodingKeys: String, CodingKey, CaseIterable { case type, value, style, color, align, maxLines, font, grow, fill }
+    enum CodingKeys: String, CodingKey, CaseIterable { case type, value, style, color, align, maxLines, font, weight, size, strike, grow, fill }
     public init(from decoder: Decoder) throws {
         try checkKeys(decoder, CodingKeys.self)
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -304,6 +412,9 @@ public struct TextNode: Decodable, Sendable {
         align = try c.decodeIfPresent(Align.self, forKey: .align) ?? .start
         maxLines = try c.decodeIfPresent(Int.self, forKey: .maxLines) ?? 2
         font = try c.decodeIfPresent(FontToken.self, forKey: .font)
+        weight = try c.decodeIfPresent(FontWeightToken.self, forKey: .weight)
+        size = try c.decodeIfPresent(Int.self, forKey: .size)
+        strike = try c.decodeIfPresent(Bool.self, forKey: .strike) ?? false
         grow = try c.decodeIfPresent(Bool.self, forKey: .grow) ?? false
         fill = try c.decodeIfPresent(Bool.self, forKey: .fill) ?? false
     }
@@ -334,9 +445,11 @@ public struct ProgressNode: Decodable, Sendable {
     public var track = "muted"
     public var size = 48
     public var thickness = 6
+    /// v2: split the bar or ring into this many segments (0 = solid).
+    public var segments = 0
     public var grow = false
     public var fill = false
-    enum CodingKeys: String, CodingKey, CaseIterable { case type, value, kind, color, track, size, thickness, grow, fill }
+    enum CodingKeys: String, CodingKey, CaseIterable { case type, value, kind, color, track, size, thickness, segments, grow, fill }
     public init(from decoder: Decoder) throws {
         try checkKeys(decoder, CodingKeys.self)
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -346,6 +459,7 @@ public struct ProgressNode: Decodable, Sendable {
         track = try c.decodeIfPresent(String.self, forKey: .track) ?? "muted"
         size = try c.decodeIfPresent(Int.self, forKey: .size) ?? 48
         thickness = try c.decodeIfPresent(Int.self, forKey: .thickness) ?? 6
+        segments = try c.decodeIfPresent(Int.self, forKey: .segments) ?? 0
         grow = try c.decodeIfPresent(Bool.self, forKey: .grow) ?? false
         fill = try c.decodeIfPresent(Bool.self, forKey: .fill) ?? false
     }
@@ -375,18 +489,175 @@ public struct ShapeNode: Decodable, Sendable {
     }
 }
 
+// MARK: v2 nodes
+
+public struct ChartNode: Decodable, Sendable {
+    public var kind: ChartKind = .bar
+    public var values: [Double]
+    public var max: Double?
+    public var color = "accent"
+    public var dim = "muted"
+    public var track: String?
+    public var highlight: Int?
+    public var height = 64
+    public var width: Int?
+    public var gap = 3
+    public var radius = 2
+    public var thickness = 2
+    public var grow = false
+    public var fill = false
+    enum CodingKeys: String, CodingKey, CaseIterable { case type, kind, values, max, color, dim, track, highlight, height, width, gap, radius, thickness, grow, fill }
+    public init(from decoder: Decoder) throws {
+        try checkKeys(decoder, CodingKeys.self)
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kind = try c.decodeIfPresent(ChartKind.self, forKey: .kind) ?? .bar
+        values = try c.decode([Double].self, forKey: .values)
+        max = try c.decodeIfPresent(Double.self, forKey: .max)
+        color = try c.decodeIfPresent(String.self, forKey: .color) ?? "accent"
+        dim = try c.decodeIfPresent(String.self, forKey: .dim) ?? "muted"
+        track = try c.decodeIfPresent(String.self, forKey: .track)
+        highlight = try c.decodeIfPresent(Int.self, forKey: .highlight)
+        height = try c.decodeIfPresent(Int.self, forKey: .height) ?? 64
+        width = try c.decodeIfPresent(Int.self, forKey: .width)
+        gap = try c.decodeIfPresent(Int.self, forKey: .gap) ?? 3
+        radius = try c.decodeIfPresent(Int.self, forKey: .radius) ?? 2
+        thickness = try c.decodeIfPresent(Int.self, forKey: .thickness) ?? 2
+        grow = try c.decodeIfPresent(Bool.self, forKey: .grow) ?? false
+        fill = try c.decodeIfPresent(Bool.self, forKey: .fill) ?? false
+    }
+}
+
+public struct GridNode: Decodable, Sendable {
+    public var rows: Int
+    public var cols: Int
+    public var values: [Double]?
+    public var progress: String?
+    public var cell = 6
+    public var gap = 3
+    public var shape: CellShape = .dot
+    public var color = "accent"
+    public var track = "muted"
+    public var grow = false
+    public var fill = false
+    enum CodingKeys: String, CodingKey, CaseIterable { case type, rows, cols, values, progress, cell, gap, shape, color, track, grow, fill }
+    public init(from decoder: Decoder) throws {
+        try checkKeys(decoder, CodingKeys.self)
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        rows = try c.decode(Int.self, forKey: .rows)
+        cols = try c.decode(Int.self, forKey: .cols)
+        values = try c.decodeIfPresent([Double].self, forKey: .values)
+        progress = try c.decodeIfPresent(String.self, forKey: .progress)
+        cell = try c.decodeIfPresent(Int.self, forKey: .cell) ?? 6
+        gap = try c.decodeIfPresent(Int.self, forKey: .gap) ?? 3
+        shape = try c.decodeIfPresent(CellShape.self, forKey: .shape) ?? .dot
+        color = try c.decodeIfPresent(String.self, forKey: .color) ?? "accent"
+        track = try c.decodeIfPresent(String.self, forKey: .track) ?? "muted"
+        grow = try c.decodeIfPresent(Bool.self, forKey: .grow) ?? false
+        fill = try c.decodeIfPresent(Bool.self, forKey: .fill) ?? false
+    }
+}
+
+public struct DotMatrixNode: Decodable, Sendable {
+    public var value: String
+    public var dot = 3
+    public var gap = 1
+    public var shape: CellShape = .dot
+    public var color = "fg"
+    public var off: String?
+    public var grow = false
+    public var fill = false
+    enum CodingKeys: String, CodingKey, CaseIterable { case type, value, dot, gap, shape, color, off, grow, fill }
+    public init(from decoder: Decoder) throws {
+        try checkKeys(decoder, CodingKeys.self)
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        value = try c.decode(String.self, forKey: .value)
+        dot = try c.decodeIfPresent(Int.self, forKey: .dot) ?? 3
+        gap = try c.decodeIfPresent(Int.self, forKey: .gap) ?? 1
+        shape = try c.decodeIfPresent(CellShape.self, forKey: .shape) ?? .dot
+        color = try c.decodeIfPresent(String.self, forKey: .color) ?? "fg"
+        off = try c.decodeIfPresent(String.self, forKey: .off)
+        grow = try c.decodeIfPresent(Bool.self, forKey: .grow) ?? false
+        fill = try c.decodeIfPresent(Bool.self, forKey: .fill) ?? false
+    }
+}
+
+public struct ClockNode: Decodable, Sendable {
+    public var size = 96
+    public var face: String?
+    public var hands = "fg"
+    public var accent = "accent"
+    public var ticks: TickKind = .hours
+    public var tickColor = "muted"
+    public var zone: String?
+    public var grow = false
+    public var fill = false
+    enum CodingKeys: String, CodingKey, CaseIterable { case type, size, face, hands, accent, ticks, tickColor, zone, grow, fill }
+    public init(from decoder: Decoder) throws {
+        try checkKeys(decoder, CodingKeys.self)
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        size = try c.decodeIfPresent(Int.self, forKey: .size) ?? 96
+        face = try c.decodeIfPresent(String.self, forKey: .face)
+        hands = try c.decodeIfPresent(String.self, forKey: .hands) ?? "fg"
+        accent = try c.decodeIfPresent(String.self, forKey: .accent) ?? "accent"
+        ticks = try c.decodeIfPresent(TickKind.self, forKey: .ticks) ?? .hours
+        tickColor = try c.decodeIfPresent(String.self, forKey: .tickColor) ?? "muted"
+        zone = try c.decodeIfPresent(String.self, forKey: .zone)
+        grow = try c.decodeIfPresent(Bool.self, forKey: .grow) ?? false
+        fill = try c.decodeIfPresent(Bool.self, forKey: .fill) ?? false
+    }
+}
+
+public struct ImageNode: Decodable, Sendable {
+    public var src: String
+    public var width: Int?
+    public var height: Int?
+    public var fit: ImageFit = .cover
+    public var radius = 0
+    public var pill = false
+    public var scrim: String?
+    public var blur = 0
+    public var grow = false
+    public var fill = false
+    enum CodingKeys: String, CodingKey, CaseIterable { case type, src, width, height, fit, radius, pill, scrim, blur, grow, fill }
+    public init(from decoder: Decoder) throws {
+        try checkKeys(decoder, CodingKeys.self)
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        src = try c.decode(String.self, forKey: .src)
+        width = try c.decodeIfPresent(Int.self, forKey: .width)
+        height = try c.decodeIfPresent(Int.self, forKey: .height)
+        fit = try c.decodeIfPresent(ImageFit.self, forKey: .fit) ?? .cover
+        radius = try c.decodeIfPresent(Int.self, forKey: .radius) ?? 0
+        pill = try c.decodeIfPresent(Bool.self, forKey: .pill) ?? false
+        scrim = try c.decodeIfPresent(String.self, forKey: .scrim)
+        blur = try c.decodeIfPresent(Int.self, forKey: .blur) ?? 0
+        grow = try c.decodeIfPresent(Bool.self, forKey: .grow) ?? false
+        fill = try c.decodeIfPresent(Bool.self, forKey: .fill) ?? false
+    }
+}
+
 /// Bundled icon set; every platform ships these names.
 public enum Icons {
-    public static let names: Set<String> = [
+    public static let v1: Set<String> = [
         "sun", "moon", "cloud", "rain", "snow", "bolt", "drop",
         "battery", "heart", "star", "sparkle", "check", "clock", "calendar", "pin", "music",
     ]
+    /// Icons added in DotSpec v2.
+    public static let v2: Set<String> = [
+        "play", "pause", "plus", "arrow_up", "arrow_down", "arrow_right", "circle", "check_circle",
+        "flame", "mail", "wifi", "bell", "home", "lock", "person", "bed",
+    ]
+    public static let names: Set<String> = v1.union(v2)
     /// SF Symbols used for each bundled icon (same table as IconPaths.sfSymbols in Kotlin).
     public static let sfSymbols: [String: String] = [
         "sun": "sun.max.fill", "moon": "moon.fill", "cloud": "cloud.fill", "rain": "cloud.rain.fill",
         "snow": "snowflake", "bolt": "bolt.fill", "drop": "drop.fill", "battery": "battery.75percent",
         "heart": "heart.fill", "star": "star.fill", "sparkle": "sparkle", "check": "checkmark",
         "clock": "clock", "calendar": "calendar", "pin": "mappin", "music": "music.note",
+        "play": "play.fill", "pause": "pause.fill", "plus": "plus", "arrow_up": "arrow.up",
+        "arrow_down": "arrow.down", "arrow_right": "arrow.right", "circle": "circle",
+        "check_circle": "checkmark.circle", "flame": "flame.fill", "mail": "envelope", "wifi": "wifi",
+        "bell": "bell.fill", "home": "house.fill", "lock": "lock.fill", "person": "person.fill",
+        "bed": "bed.double.fill",
     ]
 }
 

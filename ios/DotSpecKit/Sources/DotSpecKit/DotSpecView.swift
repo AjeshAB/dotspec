@@ -9,24 +9,30 @@ import SwiftUI
 ///
 /// The caller draws the theme background (a widget uses `containerBackground`), or passes
 /// `drawsBackground: true` to get the rounded card used in the gallery.
+///
+/// Image nodes (v2) show the picture `images` returns for their `src` key, or a muted box
+/// when it returns nil. Widgets should pass pictures they have already saved; never load
+/// from the network while rendering.
 public struct DotSpecView: View {
     let spec: DotSpec
     let resolver: BindingResolver
     let drawsBackground: Bool
+    let images: (String) -> Image?
 
-    public init(spec: DotSpec, device: DeviceSnapshot, drawsBackground: Bool = false) {
+    public init(spec: DotSpec, device: DeviceSnapshot, drawsBackground: Bool = false, images: @escaping (String) -> Image? = { _ in nil }) {
         self.spec = spec
         self.resolver = BindingResolver(spec: spec, device: device)
         self.drawsBackground = drawsBackground
+        self.images = images
     }
 
     public var body: some View {
-        let content = NodeView(node: spec.root, ctx: RenderContext(spec: spec, resolver: resolver))
+        let content = NodeView(node: spec.root, ctx: RenderContext(spec: spec, resolver: resolver, images: images))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         if drawsBackground {
             content
                 .background(Color(dot: spec.theme.bg, spec.theme))
-                .clipShape(RoundedRectangle(cornerRadius: CGFloat(spec.theme.radius), style: .continuous))
+                .clipShape(BoxShape(pill: spec.theme.pill, radius: CGFloat(spec.theme.radius)))
         } else {
             content
         }
@@ -41,9 +47,29 @@ public extension Color {
     }
 }
 
+/// A rounded rectangle, or a capsule when pill is set. Insettable so borders draw inside it.
+struct BoxShape: InsettableShape {
+    var pill: Bool
+    var radius: CGFloat
+    var inset: CGFloat = 0
+
+    func path(in rect: CGRect) -> Path {
+        let r = rect.insetBy(dx: inset, dy: inset)
+        if pill { return Capsule(style: .continuous).path(in: r) }
+        return RoundedRectangle(cornerRadius: max(radius - inset, 0), style: .continuous).path(in: r)
+    }
+
+    func inset(by amount: CGFloat) -> BoxShape {
+        var copy = self
+        copy.inset += amount
+        return copy
+    }
+}
+
 struct RenderContext {
     let spec: DotSpec
     let resolver: BindingResolver
+    var images: (String) -> Image? = { _ in nil }
     func color(_ token: String) -> Color { Color(dot: token, spec.theme) }
 }
 
@@ -68,6 +94,11 @@ struct NodeView: View {
         case .icon(let i): IconNodeView(node: i, ctx: ctx)
         case .progress(let p): ProgressNodeView(node: p, ctx: ctx)
         case .shape(let s): ShapeNodeView(node: s, ctx: ctx)
+        case .chart(let c): ChartNodeView(node: c, ctx: ctx)
+        case .grid(let g): GridNodeView(node: g, ctx: ctx)
+        case .dotmatrix(let d): DotMatrixNodeView(node: d, ctx: ctx)
+        case .clock(let c): ClockNodeView(node: c, ctx: ctx)
+        case .image(let i): ImageNodeView(node: i, ctx: ctx)
         }
     }
 }
@@ -86,9 +117,37 @@ struct ContainerView: View {
             // axis and `arrange` on the main axis, as Arrangement.spacedBy(gap, arrange) does.
             .frame(maxWidth: expandWidth ? .infinity : nil, maxHeight: expandHeight ? .infinity : nil,
                    alignment: contentAlignment)
-            .padding(CGFloat(container.padding))
-            .background(container.bg.map { ctx.color($0) } ?? Color.clear)
-            .clipShape(RoundedRectangle(cornerRadius: CGFloat(container.radius), style: .continuous))
+            .padding(edgeInsets)
+            // width and height (v2) are the box's outer size, padding included.
+            .frame(width: container.width.map { CGFloat($0) }, height: container.height.map { CGFloat($0) },
+                   alignment: contentAlignment)
+            .background { fillView }
+            .clipShape(shape)
+            .overlay {
+                if let border = container.border {
+                    shape.strokeBorder(ctx.color(border), lineWidth: CGFloat(container.borderWidth))
+                }
+            }
+    }
+
+    private var edgeInsets: EdgeInsets {
+        let i = container.insets
+        return EdgeInsets(top: CGFloat(i.top), leading: CGFloat(i.start), bottom: CGFloat(i.bottom), trailing: CGFloat(i.end))
+    }
+
+    private var shape: BoxShape { BoxShape(pill: container.pill, radius: CGFloat(container.radius)) }
+
+    @ViewBuilder private var fillView: some View {
+        if let g = container.gradient, g.colors.count >= 2 {
+            let line = Geometry.gradientUnitLine(g.angle)
+            LinearGradient(colors: g.colors.map { ctx.color($0) },
+                           startPoint: UnitPoint(x: line.start.x, y: line.start.y),
+                           endPoint: UnitPoint(x: line.end.x, y: line.end.y))
+        } else if let bg = container.bg {
+            ctx.color(bg)
+        } else {
+            Color.clear
+        }
     }
 
     private var contentAlignment: Alignment {
@@ -174,7 +233,8 @@ struct TextNodeView: View {
 
     var body: some View {
         Text(ctx.resolver.text(node.value))
-            .font(Self.font(node.font ?? ctx.spec.theme.font, node.style))
+            .font(Self.font(node.font ?? ctx.spec.theme.font, node.style, weight: node.weight, size: node.size))
+            .strikethrough(node.strike, color: ctx.color(node.color))
             .foregroundStyle(ctx.color(node.color))
             .multilineTextAlignment(node.align.textAlignment)
             .lineLimit(node.maxLines)
@@ -182,13 +242,26 @@ struct TextNodeView: View {
             .minimumScaleFactor(0.8)
     }
 
-    static func font(_ token: FontToken, _ style: TextStyleToken) -> Font {
-        let size = CGFloat(style.size)
-        let weight: Font.Weight = switch style.weight {
-        case ...300: .light
-        case 600...: .bold
-        case 500...: .medium
-        default: .regular
+    static func font(_ token: FontToken, _ style: TextStyleToken, weight w: FontWeightToken? = nil, size s: Int? = nil) -> Font {
+        let size = CGFloat(s.map(Double.init) ?? style.size)
+        let weight: Font.Weight
+        if let w {
+            weight = switch w {
+            case .thin: .thin
+            case .light: .light
+            case .regular: .regular
+            case .medium: .medium
+            case .semibold: .semibold
+            case .bold: .bold
+            case .black: .black
+            }
+        } else {
+            weight = switch style.weight {
+            case ...300: .light
+            case 600...: .bold
+            case 500...: .medium
+            default: .regular
+            }
         }
         // The Noto tokens fall back to the system fonts that cover those scripts on iOS.
         switch token {
@@ -224,9 +297,22 @@ struct ProgressNodeView: View {
     let ctx: RenderContext
 
     var body: some View {
-        let fraction = CGFloat(ctx.resolver.fraction(node.value))
+        let fraction = ctx.resolver.fraction(node.value)
         let thickness = CGFloat(node.thickness)
+        let wide = node.fill || node.grow
         switch node.kind {
+        case .bar where node.segments > 1:
+            let lit = Geometry.litSegments(node.segments, fraction)
+            GeometryReader { geo in
+                let gap = geo.size.width * Geometry.segmentGap(node.segments)
+                HStack(spacing: CGFloat(gap)) {
+                    ForEach(0..<node.segments, id: \.self) { i in
+                        Capsule().fill(ctx.color(i < lit ? node.color : node.track))
+                    }
+                }
+            }
+            .frame(width: wide ? nil : CGFloat(node.size), height: thickness)
+            .frame(maxWidth: wide ? .infinity : nil)
         case .bar:
             Capsule()
                 .fill(ctx.color(node.track))
@@ -236,18 +322,32 @@ struct ProgressNodeView: View {
                             .frame(width: geo.size.width * fraction)
                     }
                 }
-                .frame(width: node.fill || node.grow ? nil : CGFloat(node.size), height: thickness)
-                .frame(maxWidth: node.fill || node.grow ? .infinity : nil)
-        case .ring:
+                .frame(width: wide ? nil : CGFloat(node.size), height: thickness)
+                .frame(maxWidth: wide ? .infinity : nil)
+        case .ring, .arc:
+            // A ring starts at 12 o'clock; an arc sweeps 270 degrees with the gap at the bottom.
+            let sweep = node.kind == .arc ? Geometry.arcSweep / 360 : 1.0
+            let rotation = node.kind == .arc ? Geometry.arcStart : -90
             ZStack {
-                Circle().stroke(ctx.color(node.track), style: StrokeStyle(lineWidth: thickness, lineCap: .round))
-                if fraction > 0 {
-                    Circle()
-                        .trim(from: 0, to: fraction)
-                        .stroke(ctx.color(node.color), style: StrokeStyle(lineWidth: thickness, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
+                if node.segments > 1 {
+                    let lit = Geometry.litSegments(node.segments, fraction)
+                    let segs = Geometry.segments(node.segments, gapFraction: Geometry.segmentGap(node.segments))
+                    ForEach(0..<segs.count, id: \.self) { i in
+                        Circle()
+                            .trim(from: segs[i].start * sweep, to: (segs[i].start + segs[i].length) * sweep)
+                            .stroke(ctx.color(i < lit ? node.color : node.track), style: StrokeStyle(lineWidth: thickness, lineCap: .butt))
+                    }
+                } else {
+                    Circle().trim(from: 0, to: sweep)
+                        .stroke(ctx.color(node.track), style: StrokeStyle(lineWidth: thickness, lineCap: .round))
+                    if fraction > 0 {
+                        Circle()
+                            .trim(from: 0, to: fraction * sweep)
+                            .stroke(ctx.color(node.color), style: StrokeStyle(lineWidth: thickness, lineCap: .round))
+                    }
                 }
             }
+            .rotationEffect(.degrees(rotation))
             .padding(thickness / 2)
             .frame(width: CGFloat(node.size), height: CGFloat(node.size))
         }
@@ -272,6 +372,180 @@ struct ShapeNodeView: View {
             RoundedRectangle(cornerRadius: radius, style: .continuous).fill(color)
                 .frame(width: CGFloat(node.width ?? node.size), height: CGFloat(node.height ?? node.size))
         }
+    }
+}
+
+// MARK: v2 leaves
+
+struct ChartNodeView: View {
+    let node: ChartNode
+    let ctx: RenderContext
+
+    var body: some View {
+        Canvas { gc, size in
+            let w = Double(size.width), h = Double(size.height)
+            let gap = Double(node.gap)
+            switch node.kind {
+            case .bar:
+                if let track = node.track {
+                    for r in Geometry.barSlots(node.values.count, width: w, height: h, gap: gap) {
+                        gc.fill(Path(roundedRect: r, cornerRadius: CGFloat(node.radius)), with: .color(ctx.color(track)))
+                    }
+                }
+                for (i, r) in Geometry.bars(node.values, node.max, width: w, height: h, gap: gap).enumerated() where r.height > 0 {
+                    let token = node.highlight == nil || node.highlight == i ? node.color : node.dim
+                    gc.fill(Path(roundedRect: r, cornerRadius: min(CGFloat(node.radius), r.width / 2, r.height / 2)),
+                            with: .color(ctx.color(token)))
+                }
+            case .line, .area:
+                let t = Double(node.thickness)
+                let pts = Geometry.linePoints(node.values, node.max, width: w, height: h, inset: t / 2)
+                guard let first = pts.first, let last = pts.last else { return }
+                var line = Path()
+                line.move(to: first)
+                pts.dropFirst().forEach { line.addLine(to: $0) }
+                if node.kind == .area {
+                    var area = line
+                    area.addLine(to: CGPoint(x: last.x, y: h))
+                    area.addLine(to: CGPoint(x: first.x, y: h))
+                    area.closeSubpath()
+                    gc.fill(area, with: .color(ctx.color(node.color).opacity(0.25)))
+                }
+                gc.stroke(line, with: .color(ctx.color(node.color)),
+                          style: StrokeStyle(lineWidth: CGFloat(t), lineCap: .round, lineJoin: .round))
+                if let hi = node.highlight, hi >= 0, hi < pts.count {
+                    let r = t * 2
+                    gc.fill(Path(ellipseIn: CGRect(x: pts[hi].x - r, y: pts[hi].y - r, width: r * 2, height: r * 2)),
+                            with: .color(ctx.color(node.color)))
+                }
+            }
+        }
+        .frame(width: node.width.map { CGFloat($0) }, height: CGFloat(node.height))
+        .frame(maxWidth: node.width == nil ? .infinity : nil)
+    }
+}
+
+struct GridNodeView: View {
+    let node: GridNode
+    let ctx: RenderContext
+
+    var body: some View {
+        let levels = Geometry.gridLevels(node, fraction: ctx.resolver.fraction)
+        let cell = Double(node.cell), gap = Double(node.gap)
+        let w = Double(node.cols) * cell + Double(node.cols - 1) * gap
+        let h = Double(node.rows) * cell + Double(node.rows - 1) * gap
+        Canvas { gc, _ in
+            for r in 0..<node.rows {
+                for c in 0..<node.cols {
+                    let level = levels[r * node.cols + c]
+                    let rect = CGRect(x: Double(c) * (cell + gap), y: Double(r) * (cell + gap), width: cell, height: cell)
+                    let path = node.shape == .dot ? Path(ellipseIn: rect) : Path(roundedRect: rect, cornerRadius: cell / 4)
+                    let color = level > 0 ? ctx.color(node.color).opacity(Geometry.cellAlpha(level)) : ctx.color(node.track)
+                    gc.fill(path, with: .color(color))
+                }
+            }
+        }
+        .frame(width: CGFloat(max(w, 1)), height: CGFloat(max(h, 1)))
+    }
+}
+
+struct DotMatrixNodeView: View {
+    let node: DotMatrixNode
+    let ctx: RenderContext
+
+    var body: some View {
+        let layout = DotMatrixFont.layout(ctx.resolver.text(node.value))
+        let size = DotMatrixFont.size(cols: layout.cols, dot: node.dot, gap: node.gap)
+        let dot = Double(node.dot), step = Double(node.dot + node.gap)
+        Canvas { gc, _ in
+            for r in 0..<DotMatrixFont.rows {
+                for c in 0..<layout.cols {
+                    let on = layout.lit[r][c]
+                    guard on || node.off != nil else { continue }
+                    let rect = CGRect(x: Double(c) * step, y: Double(r) * step, width: dot, height: dot)
+                    let path = node.shape == .dot ? Path(ellipseIn: rect) : Path(rect)
+                    gc.fill(path, with: .color(ctx.color(on ? node.color : node.off!)))
+                }
+            }
+        }
+        .frame(width: CGFloat(max(size.width, 1)), height: CGFloat(size.height))
+    }
+}
+
+struct ClockNodeView: View {
+    let node: ClockNode
+    let ctx: RenderContext
+
+    var body: some View {
+        let time = ctx.resolver.hourMinute(zone: node.zone)
+        let angles = Geometry.handAngles(hour: time.hour, minute: time.minute)
+        let s = Double(node.size)
+        Canvas { gc, _ in
+            let c = s / 2
+            if let face = node.face {
+                gc.fill(Path(ellipseIn: CGRect(x: 0, y: 0, width: s, height: s)), with: .color(ctx.color(face)))
+            }
+            let tickCount = node.ticks == .minutes ? 60 : (node.ticks == .hours ? 12 : 0)
+            for i in 0..<tickCount {
+                let major = node.ticks == .hours || i % 5 == 0
+                let len = s * (major ? 0.08 : 0.04)
+                let deg = Double(i) * 360 / Double(tickCount)
+                var p = Path()
+                p.move(to: Geometry.onCircle(cx: c, cy: c, r: c - s * 0.06, degreesFromTop: deg))
+                p.addLine(to: Geometry.onCircle(cx: c, cy: c, r: c - s * 0.06 - len, degreesFromTop: deg))
+                gc.stroke(p, with: .color(ctx.color(node.tickColor)),
+                          style: StrokeStyle(lineWidth: max(1, s * (major ? 0.025 : 0.012)), lineCap: .round))
+            }
+            func hand(_ deg: Double, _ length: Double, _ width: Double, _ token: String) {
+                var p = Path()
+                p.move(to: CGPoint(x: c, y: c))
+                p.addLine(to: Geometry.onCircle(cx: c, cy: c, r: length, degreesFromTop: deg))
+                gc.stroke(p, with: .color(ctx.color(token)), style: StrokeStyle(lineWidth: width, lineCap: .round))
+            }
+            hand(angles.hour, c * 0.5, s * 0.05, node.hands)
+            hand(angles.minute, c * 0.75, s * 0.035, node.accent)
+            let dot = s * 0.04
+            gc.fill(Path(ellipseIn: CGRect(x: c - dot, y: c - dot, width: dot * 2, height: dot * 2)), with: .color(ctx.color(node.accent)))
+        }
+        .frame(width: CGFloat(node.size), height: CGFloat(node.size))
+    }
+}
+
+struct ImageNodeView: View {
+    let node: ImageNode
+    let ctx: RenderContext
+
+    var body: some View {
+        let wide = node.width == nil && (node.fill || node.grow)
+        let tall = node.height == nil && (node.fill || node.grow)
+        let shape = BoxShape(pill: node.pill, radius: CGFloat(node.radius))
+        Group {
+            if let image = ctx.images(node.src) {
+                Color.clear.overlay {
+                    image.resizable()
+                        .aspectRatio(contentMode: node.fit == .cover ? .fill : .fit)
+                        .blur(radius: CGFloat(node.blur) / 2)
+                }
+            } else {
+                ctx.color(ctx.spec.theme.muted).opacity(0.35)
+            }
+        }
+        .overlay { if let scrim = node.scrim { ctx.color(scrim) } }
+        .frame(width: node.width.map { CGFloat($0) } ?? (wide ? nil : 48),
+               height: node.height.map { CGFloat($0) } ?? (tall ? nil : 48))
+        .frame(maxWidth: wide ? .infinity : nil, maxHeight: tall ? .infinity : nil)
+        .clipShape(shape)
+    }
+}
+
+extension BindingResolver {
+    /// The time an analog clock shows: the device zone, or a clock data source's zone.
+    func hourMinute(zone key: String?) -> (hour: Int, minute: Int) {
+        if let key, case .clock(let src) = spec.source(key), let tz = TimeZone(identifier: src.tz) {
+            let t = LocalDateTime(device.now, tz)
+            return (t.hour, t.minute)
+        }
+        return (local.hour, local.minute)
     }
 }
 #endif

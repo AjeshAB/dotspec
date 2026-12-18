@@ -29,9 +29,20 @@ public enum DotSpecAutoFix {
         if let node = root["root"] as? [String: Any] {
             root["root"] = fixer.node(node, "$.root")
         }
-        if let v = Fixer.int(root["v"]), v != Limits.version {
-            root["v"] = Limits.version
-            fixer.fixes.append("$.v set to \(Limits.version)")
+        // An unknown version becomes the lowest one that covers the spec; a v1 spec that uses
+        // v2 features is moved up to v2. Needs the fixed JSON to parse; if it doesn't, the
+        // parser reports it and the version is left alone unless it is unknown.
+        let given = Fixer.int(root["v"]) ?? Limits.v1
+        var needed: Int?
+        if let body = try? JSONSerialization.data(withJSONObject: root), let spec = try? DotSpec.parse(body) {
+            needed = Versions.required(spec)
+        }
+        let unknown = given < Limits.v1 || given > Limits.version
+        var v = given
+        if let needed, unknown || given < needed { v = needed } else if needed == nil, unknown { v = Limits.version }
+        if v != given {
+            root["v"] = v
+            fixer.fixes.append("$.v set to \(v)")
         }
         guard !fixer.fixes.isEmpty,
               let out = try? JSONSerialization.data(withJSONObject: root, options: [.sortedKeys, .withoutEscapingSlashes])
@@ -59,6 +70,31 @@ public enum DotSpecAutoFix {
             }
         }
 
+        mutating func box(_ n: inout [String: Any], _ p: String) {
+            for side in ["padTop", "padBottom", "padStart", "padEnd"] { clamp(&n, side, "\(p).\(side)", 0...Limits.paddingMax) }
+            if var g = n["gradient"] as? [String: Any], let a = Self.int(g["angle"]) {
+                let w = ((a % 360) + 360) % 360
+                if w != a {
+                    g["angle"] = w
+                    n["gradient"] = g
+                    fixes.append("\(p).gradient.angle wrapped \(a) -> \(w)")
+                }
+            }
+            clamp(&n, "borderWidth", "\(p).borderWidth", Limits.border)
+            clamp(&n, "width", "\(p).width", Limits.box)
+            clamp(&n, "height", "\(p).height", Limits.box)
+        }
+
+        static func numbers(_ value: Any?) -> [Double]? {
+            guard let list = value as? [Any] else { return nil }
+            var out: [Double] = []
+            for item in list {
+                guard let n = item as? NSNumber, String(cString: n.objCType) != "c" else { return nil }
+                out.append(n.doubleValue)
+            }
+            return out
+        }
+
         mutating func node(_ input: [String: Any], _ p: String) -> [String: Any] {
             var n = input
             let type = n["type"] as? String
@@ -77,9 +113,11 @@ public enum DotSpecAutoFix {
                 clamp(&n, "padding", "\(p).padding", 0...Limits.paddingMax)
                 clamp(&n, "gap", "\(p).gap", 0...Limits.gapMax)
                 clamp(&n, "radius", "\(p).radius", 0...Limits.radiusMax)
+                box(&n, p)
             case "stack":
                 clamp(&n, "padding", "\(p).padding", 0...Limits.paddingMax)
                 clamp(&n, "radius", "\(p).radius", 0...Limits.radiusMax)
+                box(&n, p)
             case "spacer":
                 clamp(&n, "size", "\(p).size", 0...Limits.spacerMax)
             case "text":
@@ -88,6 +126,7 @@ public enum DotSpecAutoFix {
                     fixes.append("\(p).value truncated to \(Limits.textMaxLen) characters")
                 }
                 clamp(&n, "maxLines", "\(p).maxLines", Limits.maxLines)
+                clamp(&n, "size", "\(p).size", Limits.textSize)
             case "icon":
                 clamp(&n, "size", "\(p).size", Limits.icon)
             case "progress":
@@ -100,11 +139,66 @@ public enum DotSpecAutoFix {
                 }
                 clamp(&n, "size", "\(p).size", Limits.ring)
                 clamp(&n, "thickness", "\(p).thickness", Limits.thickness)
+                clamp(&n, "segments", "\(p).segments", 0...Limits.segmentsMax)
             case "shape":
                 clamp(&n, "size", "\(p).size", Limits.shapeSize)
                 clamp(&n, "width", "\(p).width", Limits.rect)
                 clamp(&n, "height", "\(p).height", Limits.rect)
                 clamp(&n, "radius", "\(p).radius", 0...Limits.radiusMax)
+            case "chart":
+                if var values = Self.numbers(n["values"]) {
+                    let maxCount = Limits.chartValues.upperBound
+                    if values.count > maxCount {
+                        fixes.append("\(p).values dropped \(values.count - maxCount) extra values")
+                        values = Array(values.prefix(maxCount))
+                        n["values"] = values
+                    }
+                    if values.contains(where: { $0.isFinite && $0 < 0 }) {
+                        fixes.append("\(p).values negative values set to 0")
+                        values = values.map { $0.isFinite && $0 < 0 ? 0 : $0 }
+                        n["values"] = values
+                    }
+                    if let h = Self.int(n["highlight"]), h < 0 || h >= values.count {
+                        n.removeValue(forKey: "highlight")
+                        fixes.append("\(p).highlight removed (no such value)")
+                    }
+                }
+                clamp(&n, "height", "\(p).height", Limits.chartSize)
+                clamp(&n, "width", "\(p).width", Limits.chartSize.lowerBound...Limits.box.upperBound)
+                clamp(&n, "gap", "\(p).gap", 0...Limits.chartGapMax)
+                clamp(&n, "radius", "\(p).radius", 0...Limits.chartRadiusMax)
+                clamp(&n, "thickness", "\(p).thickness", Limits.line)
+            case "grid":
+                clamp(&n, "rows", "\(p).rows", 1...Limits.gridRowsMax)
+                clamp(&n, "cols", "\(p).cols", 1...Limits.gridColsMax)
+                if let rows = Self.int(n["rows"]), let cols = Self.int(n["cols"]), var values = Self.numbers(n["values"]) {
+                    let cells = rows * cols
+                    if values.count > cells {
+                        fixes.append("\(p).values dropped \(values.count - cells) extra values")
+                        values = Array(values.prefix(cells))
+                        n["values"] = values
+                    }
+                    if values.contains(where: { $0.isFinite && ($0 < 0 || $0 > 1) }) {
+                        fixes.append("\(p).values clamped to 0..1")
+                        n["values"] = values.map { $0.isFinite ? min(max($0, 0), 1) : $0 }
+                    }
+                }
+                clamp(&n, "cell", "\(p).cell", Limits.cell)
+                clamp(&n, "gap", "\(p).gap", 0...Limits.cellGapMax)
+            case "dotmatrix":
+                if let value = n["value"] as? String, value.utf16.count > Limits.dotMatrixMaxLen {
+                    n["value"] = Self.truncate(value, Limits.dotMatrixMaxLen)
+                    fixes.append("\(p).value truncated to \(Limits.dotMatrixMaxLen) characters")
+                }
+                clamp(&n, "dot", "\(p).dot", Limits.dot)
+                clamp(&n, "gap", "\(p).gap", 0...Limits.dotGapMax)
+            case "clock":
+                clamp(&n, "size", "\(p).size", Limits.clock)
+            case "image":
+                clamp(&n, "width", "\(p).width", Limits.box)
+                clamp(&n, "height", "\(p).height", Limits.box)
+                clamp(&n, "radius", "\(p).radius", 0...Limits.radiusMax)
+                clamp(&n, "blur", "\(p).blur", 0...Limits.blurMax)
             default:
                 break
             }

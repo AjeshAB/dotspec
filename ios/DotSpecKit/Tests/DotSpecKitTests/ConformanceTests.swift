@@ -14,18 +14,57 @@ final class ConformanceTests: XCTestCase {
         let files = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "json" }
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
-        XCTAssertEqual(files.count, 20)
+        XCTAssertEqual(files.count, 31)
         for file in files {
             let (spec, result) = DotSpecValidator.validate(json: try Data(contentsOf: file))
             XCTAssertNotNil(spec, file.lastPathComponent)
             XCTAssertTrue(result.issues.isEmpty, "\(file.lastPathComponent): \(result.issues)")
+            if let spec { XCTAssertEqual(Versions.required(spec), spec.v, "\(file.lastPathComponent) should say the lowest version it needs") }
         }
+    }
+
+    /// The dot-matrix font is copied from DotMatrixFont.kt; both must draw the same dots.
+    func testDotMatrixFontMatchesKotlin() throws {
+        let kt = try String(contentsOf: Self.repoRoot.appendingPathComponent(
+            "kotlin/dotspec-core/src/commonMain/kotlin/io/github/ajeshab/dotspec/DotMatrixFont.kt"), encoding: .utf8)
+        let re = try NSRegularExpression(pattern: #"'(\\'|.)' to g\(([^)]*)\)"#)
+        var kotlin: [Character: [String]] = [:]
+        for m in re.matches(in: kt, range: NSRange(kt.startIndex..., in: kt)) {
+            var key = String(kt[Range(m.range(at: 1), in: kt)!])
+            if key == "\\'" { key = "'" }
+            let rows = kt[Range(m.range(at: 2), in: kt)!].split(separator: ",").map {
+                $0.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "\""))
+            }
+            kotlin[Character(key)] = rows
+        }
+        XCTAssertEqual(kotlin.count, 49)
+        XCTAssertEqual(kotlin, DotMatrixFont.glyphs)
+        let layout = DotMatrixFont.layout("1:2")
+        XCTAssertEqual(layout.cols, 13)
+        XCTAssertTrue(layout.lit[2][6])
+    }
+
+    func testV1SpecUsingV2FeaturesNeedsV2() throws {
+        let json = Data(#"{"v":1,"size":"small","theme":{"pill":true},"root":{"type":"column","children":[{"type":"text","value":"a","weight":"bold"},{"type":"chart","values":[1,2]}]}}"#.utf8)
+        let (_, result) = DotSpecValidator.validate(json: json)
+        XCTAssertEqual(result.errors.filter { $0.code == "version" }.map(\.path),
+                       ["$.root.children[0].weight", "$.root.children[1]", "$.theme.pill"])
+        let fixed = DotSpecAutoFix.fix(json: json)
+        XCTAssertEqual(fixed.fixes, ["$.v set to 2"])
+        XCTAssertTrue(DotSpecValidator.validate(json: fixed.json).1.isValid)
+    }
+
+    func testV2NodeVolatilities() throws {
+        let spec = try DotSpec.parse(#"{"v":2,"size":"small","root":{"type":"column","children":[{"type":"dotmatrix","value":"{{time.hm}}"},{"type":"clock"}]}}"#)
+        XCTAssertEqual(Bindings.volatilities(spec), [.minute, .clock])
+        XCTAssertEqual(Geometry.handAngles(hour: 15, minute: 30).hour, 105)
+        XCTAssertEqual(Geometry.handAngles(hour: 15, minute: 30).minute, 180)
     }
 
     func testEveryInvalidCaseFailsWithItsCode() throws {
         let data = try Data(contentsOf: Self.repoRoot.appendingPathComponent("conformance/invalid.json"))
         let cases = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
-        XCTAssertEqual(cases.count, 28)
+        XCTAssertEqual(cases.count, 45)
         for c in cases {
             let name = c["name"] as? String ?? "?"
             let expect = try XCTUnwrap(c["expect"] as? String)

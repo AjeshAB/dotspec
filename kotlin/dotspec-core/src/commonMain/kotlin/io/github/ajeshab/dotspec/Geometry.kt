@@ -82,6 +82,12 @@ object Geometry {
         return (0 until count).map { it * (each + gapFraction) to each.coerceAtLeast(0.001f) }
     }
 
+    /** Gap between segments as a fraction of the whole: small, and smaller when there are many. */
+    fun segmentGap(count: Int): Float = if (count <= 1) 0f else minOf(0.02f, 0.3f / count)
+
+    /** Opacity of a grid cell's colour at a level above 0 (level 0 draws the track instead). */
+    fun cellAlpha(level: Float): Float = 0.3f + 0.7f * level.coerceIn(0f, 1f)
+
     /** How many segments a fraction lights. */
     fun litSegments(count: Int, fraction: Float): Int = (fraction.coerceIn(0f, 1f) * count).roundToInt()
 

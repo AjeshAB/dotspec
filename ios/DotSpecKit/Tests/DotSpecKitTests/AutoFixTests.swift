@@ -7,7 +7,7 @@ final class AutoFixTests: XCTestCase {
         let long = String(repeating: "a", count: 130)
         let twelve = (0..<12).map { _ in #"{"type":"shape","size":90}"# }.joined(separator: ",")
         let json = Data("""
-        {"v":2,"size":"medium","theme":{"radius":40},
+        {"v":7,"size":"medium","theme":{"radius":40},
          "root":{"type":"column","padding":50,"gap":-3,"children":[
            {"type":"text","value":"\(long)","maxLines":9},
            {"type":"progress","value":"1.5","size":400,"thickness":1},
