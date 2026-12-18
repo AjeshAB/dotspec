@@ -3,7 +3,9 @@ package io.github.ajeshab.dotspec
 /** Hard limits of DotSpec. Shared by the validator, the auto-fixer and the schema annotations. */
 object Limits {
     /** The newest version. Every earlier version is still accepted. */
-    const val VERSION = 2
+    const val VERSION = 3
+    const val V2 = 2
+    const val V3 = 3
     const val V1 = 1
 
     const val MAX_DEPTH = 6
@@ -75,8 +77,45 @@ object Limits {
     const val GAME_SPEED_MIN = 1
     const val GAME_SPEED_MAX = 10
     const val MAX_GAMES = 1
+
+    // v3 html nodes: run in the host app only, in an offline sandbox.
+    const val HTML_MAX = 16_000
+    const val CSS_MAX = 8_000
+    const val JS_MAX = 16_000
+    const val MAX_HTML = 1
     /** Height of a game node's score and button row. */
     const val GAME_CONTROLS_HEIGHT = 28
+
+    // v3 game rules
+    const val GAME_MAX_THINGS = 8
+    const val GAME_MAX_SPAWNS = 8
+    const val GAME_MAX_HITS = 16
+    const val GAME_ACTIONS_MAX = 6
+    const val GAME_EVERY_MAX = 10
+    const val GAME_JUMP_MAX = 4
+    const val GAME_TAIL_MAX = 32
+    const val GAME_BODY_MAX = 8
+    const val GAME_BODY_REACH = 2
+    const val GAME_FIRE_MAX = 8
+    const val GAME_SPAWN_START_MAX = 64
+    const val GAME_SPAWN_EVERY_MAX = 100
+    const val GAME_KEEP_MAX = 16
+    const val GAME_SPAWN_CELLS_MAX = 64
+    const val GAME_POINTS_MAX = 100
+    const val GAME_LIVES_MAX = 9
+    const val GAME_GOAL_MAX = 999
+    /** Things on the board at once (the player and its tail and body not counted). */
+    const val GAME_MAX_ENTITIES = 120
+    const val GAME_MAX_WHEN = 8
+    const val SHEET_TITLE_MAX = 40
+    const val SHEET_LABEL_MAX = 40
+    const val SHEET_MAX_ROWS = 6
+    const val ANDROID_PACKAGE = "^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$"
+    const val IOS_SCHEME = "^[a-zA-Z][a-zA-Z0-9+.-]{0,31}$"
+    const val GAME_WHEN_AT_MAX = 9999
+    const val GAME_OPACITY_MIN = 0.1
+    /** Hit targets that mean the edge of the board, not a thing. */
+    val GAME_EDGES = listOf("top", "bottom", "left", "right")
 
     fun maxNodes(v: Int) = if (v >= 2) MAX_NODES_V2 else MAX_NODES
 

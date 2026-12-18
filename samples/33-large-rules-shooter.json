@@ -1,0 +1,36 @@
+{
+  "v": 3,
+  "size": "large",
+  "theme": { "bg": "#05060A", "fg": "#E8ECF4", "accent": "#5AC8FA", "muted": "#1C2230", "font": "mono", "radius": 24 },
+  "root": {
+    "type": "column", "padding": 14, "gap": 8, "align": "center",
+    "children": [
+      { "type": "dotmatrix", "value": "SPACE", "dot": 3, "gap": 1, "color": "accent" },
+      { "type": "game", "cols": 13, "rows": 12, "cell": 8, "gap": 2, "speed": 5,
+        "rules": {
+          "things": [
+            { "id": "ship", "color": "accent" },
+            { "id": "wing", "color": "accent", "opacity": 0.6 },
+            { "id": "shot", "color": "fg", "move": { "dy": -1 } },
+            { "id": "alien", "color": "#FF453A", "shape": "square", "move": { "dy": 1, "every": 3 } }
+          ],
+          "player": { "thing": "ship", "y": -1, "control": "step", "axis": "x",
+            "body": { "thing": "wing", "cells": [[-1, 0], [1, 0]] },
+            "fire": { "thing": "shot", "max": 3 } },
+          "spawn": [ { "thing": "alien", "at": "top", "every": 4, "max": 8 } ],
+          "hits": [
+            { "a": "shot", "b": "alien", "do": ["remove_a", "remove_b", "score"] },
+            { "a": "alien", "b": "bottom", "do": ["life"] },
+            { "a": "alien", "b": "ship", "do": ["remove_a", "life"] },
+            { "a": "alien", "b": "wing", "do": ["remove_a", "life"] }
+          ],
+          "lives": 3,
+          "when": [
+            { "value": "score", "at": 10, "speed": 7, "spawn": 0, "every": 3 },
+            { "value": "score", "at": 25, "speed": 9, "spawn": 0, "every": 2 }
+          ]
+        }
+      }
+    ]
+  }
+}

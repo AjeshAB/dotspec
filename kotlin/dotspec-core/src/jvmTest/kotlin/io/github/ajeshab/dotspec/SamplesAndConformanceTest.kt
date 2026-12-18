@@ -27,8 +27,8 @@ class SamplesAndConformanceTest {
     private val mapper = ObjectMapper()
 
     @Test
-    fun `there are 31 samples`() {
-        assertEquals(31, samples.size, samples.joinToString { it.name })
+    fun `there are 37 samples`() {
+        assertEquals(37, samples.size, samples.joinToString { it.name })
     }
 
     @Test

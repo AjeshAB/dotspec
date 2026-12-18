@@ -1,0 +1,1899 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://raw.githubusercontent.com/AjeshAB/dotspec/main/schema/dotspec.v3.schema.json",
+    "title": "DotSpec v3",
+    "type": "object",
+    "description": "A home-screen widget. Data only: a layout tree, a theme and whitelisted data sources.",
+    "properties": {
+        "v": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3,
+            "description": "DotSpec schema version: 1, 2 or 3. Version 2 adds charts, grids, dot-matrix text, analog clocks, images, gradients, borders, games and more icons. Version 3 adds games described as rules."
+        },
+        "size": {
+            "type": "string",
+            "enum": [
+                "small",
+                "medium",
+                "large"
+            ],
+            "description": "Widget size on the home screen: small 2x2, medium 4x2, large 4x4."
+        },
+        "theme": {
+            "$ref": "#/$defs/Theme"
+        },
+        "data": {
+            "type": "object",
+            "additionalProperties": {
+                "$ref": "#/$defs/DataSource"
+            },
+            "maxProperties": 4,
+            "description": "Named data sources. Keys are lowercase ids used in bindings, e.g. {\"onam\": {\"source\": \"countdown\", ...}} gives {{onam.days}}."
+        },
+        "root": {
+            "$ref": "#/$defs/Node"
+        },
+        "tap": {
+            "allOf": [
+                {
+                    "$ref": "#/$defs/TapAction"
+                }
+            ],
+            "description": "v3: what a tap on the widget does, where no tapped container says otherwise. Without it the host app opens the widget."
+        }
+    },
+    "required": [
+        "size",
+        "root"
+    ],
+    "additionalProperties": false,
+    "$defs": {
+        "Theme": {
+            "type": "object",
+            "description": "Colours and font shared by the whole widget. Nodes refer to colours by token: bg, fg, accent, muted.",
+            "properties": {
+                "bg": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$"
+                },
+                "fg": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$"
+                },
+                "accent": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$"
+                },
+                "muted": {
+                    "type": "string",
+                    "pattern": "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$"
+                },
+                "font": {
+                    "type": "string",
+                    "enum": [
+                        "sans",
+                        "serif",
+                        "mono",
+                        "condensed",
+                        "noto_sans_malayalam",
+                        "noto_sans_devanagari",
+                        "noto_sans_tamil"
+                    ]
+                },
+                "radius": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32
+                },
+                "pill": {
+                    "type": "boolean",
+                    "description": "v2: draw the whole widget fully rounded, so a small widget becomes a circle. iOS keeps the system widget shape."
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "DataSource": {
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/DataSource_clock"
+                },
+                {
+                    "$ref": "#/$defs/DataSource_countdown"
+                }
+            ]
+        },
+        "DataSource_clock": {
+            "type": "object",
+            "description": "A clock in another time zone. Bindings: hm, hm12, ampm, weekday_short, label.",
+            "properties": {
+                "source": {
+                    "const": "clock"
+                },
+                "tz": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "description": "IANA time zone id, e.g. Asia/Dubai."
+                },
+                "label": {
+                    "type": "string",
+                    "maxLength": 24
+                }
+            },
+            "required": [
+                "source",
+                "tz"
+            ],
+            "additionalProperties": false
+        },
+        "DataSource_countdown": {
+            "type": "object",
+            "description": "Days left until a date. Bindings: days, weeks, label, date, progress (needs from).",
+            "properties": {
+                "source": {
+                    "const": "countdown"
+                },
+                "to": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                    "description": "Target date, YYYY-MM-DD."
+                },
+                "from": {
+                    "type": "string",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                    "description": "Optional start date, YYYY-MM-DD, used for progress."
+                },
+                "label": {
+                    "type": "string",
+                    "maxLength": 40
+                }
+            },
+            "required": [
+                "source",
+                "to"
+            ],
+            "additionalProperties": false
+        },
+        "Node": {
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/Node_chart"
+                },
+                {
+                    "$ref": "#/$defs/Node_clock"
+                },
+                {
+                    "$ref": "#/$defs/Node_column"
+                },
+                {
+                    "$ref": "#/$defs/Node_dotmatrix"
+                },
+                {
+                    "$ref": "#/$defs/Node_game"
+                },
+                {
+                    "$ref": "#/$defs/Node_grid"
+                },
+                {
+                    "$ref": "#/$defs/Node_html"
+                },
+                {
+                    "$ref": "#/$defs/Node_icon"
+                },
+                {
+                    "$ref": "#/$defs/Node_image"
+                },
+                {
+                    "$ref": "#/$defs/Node_progress"
+                },
+                {
+                    "$ref": "#/$defs/Node_row"
+                },
+                {
+                    "$ref": "#/$defs/Node_shape"
+                },
+                {
+                    "$ref": "#/$defs/Node_spacer"
+                },
+                {
+                    "$ref": "#/$defs/Node_stack"
+                },
+                {
+                    "$ref": "#/$defs/Node_text"
+                }
+            ]
+        },
+        "Node_chart": {
+            "type": "object",
+            "description": "v2: a bar, line or area chart of fixed values. Without width it fills the available width.",
+            "properties": {
+                "type": {
+                    "const": "chart"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "bar",
+                        "line",
+                        "area"
+                    ]
+                },
+                "values": {
+                    "type": "array",
+                    "items": {
+                        "type": "number"
+                    },
+                    "maxItems": 32,
+                    "description": "2 to 32 values, 0 or more. Bars grow from 0."
+                },
+                "max": {
+                    "type": "number",
+                    "description": "Top of the scale; defaults to the largest value."
+                },
+                "color": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "dim": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$",
+                    "description": "Bars that are not highlighted, when highlight is set."
+                },
+                "track": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$",
+                    "description": "Optional colour behind each bar, up to the top of the scale."
+                },
+                "highlight": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 31,
+                    "description": "Index of one bar or point to draw in color; the rest use dim."
+                },
+                "height": {
+                    "type": "integer",
+                    "minimum": 16,
+                    "maximum": 240
+                },
+                "width": {
+                    "type": "integer",
+                    "minimum": 16,
+                    "maximum": 360
+                },
+                "gap": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 12,
+                    "description": "Gap between bars."
+                },
+                "radius": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 16,
+                    "description": "Bar corner radius."
+                },
+                "thickness": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8,
+                    "description": "Line thickness for line and area."
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type",
+                "values"
+            ],
+            "additionalProperties": false
+        },
+        "Node_clock": {
+            "type": "object",
+            "description": "v2: a live analog clock. zone names a clock data source for another time zone.",
+            "properties": {
+                "type": {
+                    "const": "clock"
+                },
+                "size": {
+                    "type": "integer",
+                    "minimum": 32,
+                    "maximum": 240
+                },
+                "face": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$",
+                    "description": "Optional face colour."
+                },
+                "hands": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "accent": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$",
+                    "description": "Minute hand and centre dot."
+                },
+                "ticks": {
+                    "type": "string",
+                    "enum": [
+                        "none",
+                        "hours",
+                        "minutes"
+                    ]
+                },
+                "tickColor": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "zone": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{0,15}$"
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type"
+            ],
+            "additionalProperties": false
+        },
+        "Node_column": {
+            "type": "object",
+            "description": "Vertical stack of children. align: cross-axis (horizontal). arrange: main-axis (vertical).",
+            "properties": {
+                "type": {
+                    "const": "column"
+                },
+                "children": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Node"
+                    },
+                    "maxItems": 10
+                },
+                "padding": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32
+                },
+                "gap": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 24
+                },
+                "align": {
+                    "type": "string",
+                    "enum": [
+                        "start",
+                        "center",
+                        "end"
+                    ]
+                },
+                "arrange": {
+                    "type": "string",
+                    "enum": [
+                        "start",
+                        "center",
+                        "end"
+                    ]
+                },
+                "bg": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "radius": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32
+                },
+                "padTop": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32,
+                    "description": "v2: top padding, overrides padding."
+                },
+                "padBottom": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32,
+                    "description": "v2: bottom padding, overrides padding."
+                },
+                "padStart": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32,
+                    "description": "v2: start (left in LTR) padding, overrides padding."
+                },
+                "padEnd": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32,
+                    "description": "v2: end (right in LTR) padding, overrides padding."
+                },
+                "gradient": {
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/Gradient"
+                        }
+                    ],
+                    "description": "v2: background gradient, drawn instead of bg."
+                },
+                "border": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$",
+                    "description": "v2: border colour."
+                },
+                "borderWidth": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4,
+                    "description": "v2: border width, used with border."
+                },
+                "pill": {
+                    "type": "boolean",
+                    "description": "v2: fully rounded ends; a square box becomes a circle."
+                },
+                "width": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 360,
+                    "description": "v2: fixed width."
+                },
+                "height": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 360,
+                    "description": "v2: fixed height."
+                },
+                "tap": {
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/TapAction"
+                        }
+                    ],
+                    "description": "v3: what a tap on this box does. Android home screens and iOS medium and large widgets honour it; iOS small widgets use the widget's tap."
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type",
+                "children"
+            ],
+            "additionalProperties": false
+        },
+        "Gradient": {
+            "type": "object",
+            "description": "v2: a linear gradient. angle follows CSS: 0 runs bottom to top, 90 left to right, 180 top to bottom.",
+            "properties": {
+                "colors": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "maxItems": 3,
+                    "description": "2 or 3 colours: theme tokens or hex."
+                },
+                "angle": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 359
+                }
+            },
+            "required": [
+                "colors"
+            ],
+            "additionalProperties": false
+        },
+        "TapAction": {
+            "type": "object",
+            "description": "v3: what a tap does: open (the widget in the host app), sheet (a small sheet with details), app (another app) or none. Never a web address.",
+            "properties": {
+                "do": {
+                    "type": "string",
+                    "enum": [
+                        "open",
+                        "sheet",
+                        "app",
+                        "none"
+                    ]
+                },
+                "title": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "description": "sheet: the title. app: the app's name, shown if it isn't installed."
+                },
+                "text": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "description": "sheet: a line of text. Bindings allowed."
+                },
+                "rows": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/SheetRow"
+                    },
+                    "maxItems": 6,
+                    "description": "sheet: up to 6 label and value rows."
+                },
+                "android": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$",
+                    "description": "app: Android package id, e.g. com.spotify.music."
+                },
+                "ios": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z][a-zA-Z0-9+.-]{0,31}$",
+                    "description": "app: iOS URL scheme without :// , e.g. spotify."
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "SheetRow": {
+            "type": "object",
+            "description": "v3: one label and value in a tap sheet. Both may contain bindings.",
+            "properties": {
+                "label": {
+                    "type": "string",
+                    "maxLength": 40
+                },
+                "value": {
+                    "type": "string",
+                    "maxLength": 40
+                }
+            },
+            "required": [
+                "label",
+                "value"
+            ],
+            "additionalProperties": false
+        },
+        "Node_dotmatrix": {
+            "type": "object",
+            "description": "v2: text drawn as a 5x7 dot-matrix display. Digits, A to Z (lowercase shows as uppercase), space and : . , - + / % ' ! ? # and the degree sign. Bindings allowed.",
+            "properties": {
+                "type": {
+                    "const": "dotmatrix"
+                },
+                "value": {
+                    "type": "string",
+                    "maxLength": 48
+                },
+                "dot": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 12,
+                    "description": "Dot diameter."
+                },
+                "gap": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 6,
+                    "description": "Space between dots."
+                },
+                "shape": {
+                    "type": "string",
+                    "enum": [
+                        "dot",
+                        "square"
+                    ]
+                },
+                "color": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "off": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$",
+                    "description": "Optional colour of unlit dots."
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type",
+                "value"
+            ],
+            "additionalProperties": false
+        },
+        "Node_game": {
+            "type": "object",
+            "description": "v2: a small game on a dot board, with its score and buttons under the board. v2 plays a built-in kind (snake or shooter); v3 can describe a whole game in rules instead. Apps run it in real time; home-screen widgets move one step per button tap where the platform allows taps (Android, iOS 17). At most one per widget.",
+            "properties": {
+                "type": {
+                    "const": "game"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "snake",
+                        "shooter"
+                    ],
+                    "description": "A built-in game: snake or shooter. Use kind or rules (v3), not both."
+                },
+                "rules": {
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/GameRules"
+                        }
+                    ],
+                    "description": "v3: the whole game as data: things, the player, spawns, hits and how to win or lose. Use kind or rules, not both."
+                },
+                "cols": {
+                    "type": "integer",
+                    "minimum": 6,
+                    "maximum": 24,
+                    "description": "Board width in cells."
+                },
+                "rows": {
+                    "type": "integer",
+                    "minimum": 5,
+                    "maximum": 16,
+                    "description": "Board height in cells."
+                },
+                "cell": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 32
+                },
+                "gap": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 12
+                },
+                "shape": {
+                    "type": "string",
+                    "enum": [
+                        "dot",
+                        "square"
+                    ]
+                },
+                "color": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$",
+                    "description": "The snake, or the ship and its shots (built-in kinds)."
+                },
+                "target": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$",
+                    "description": "Food, or enemies (built-in kinds)."
+                },
+                "track": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$",
+                    "description": "Colour of empty cells."
+                },
+                "speed": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10,
+                    "description": "How fast the game runs in apps, 1 (slow) to 10."
+                },
+                "controls": {
+                    "type": "boolean",
+                    "description": "Show the score and buttons under the board."
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type"
+            ],
+            "additionalProperties": false
+        },
+        "GameRules": {
+            "type": "object",
+            "description": "v3: a whole game described as data.",
+            "properties": {
+                "things": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/GameThing"
+                    },
+                    "maxItems": 8
+                },
+                "player": {
+                    "$ref": "#/$defs/GamePlayer"
+                },
+                "spawn": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/GameSpawn"
+                    },
+                    "maxItems": 8
+                },
+                "hits": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/GameHit"
+                    },
+                    "maxItems": 16
+                },
+                "lives": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9
+                },
+                "goal": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 999,
+                    "description": "Win at this score; 0 means no goal."
+                },
+                "clear": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{0,15}$",
+                    "description": "Win when none of this thing is left, e.g. bricks."
+                },
+                "scoreEvery": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "One point every this many ticks survived; 0 means never."
+                },
+                "faster": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 999,
+                    "description": "In apps, one speed step faster every this many points; 0 means never."
+                },
+                "when": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/GameWhen"
+                    },
+                    "maxItems": 8,
+                    "description": "Value rules, e.g. at score 10 go faster or win."
+                }
+            },
+            "required": [
+                "things",
+                "player"
+            ],
+            "additionalProperties": false
+        },
+        "GameThing": {
+            "type": "object",
+            "description": "v3: one kind of thing on the board, with how it looks and moves.",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{0,15}$",
+                    "description": "Name used by the player, spawns and hits. Not top, bottom, left or right."
+                },
+                "color": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "shape": {
+                    "type": "string",
+                    "enum": [
+                        "dot",
+                        "square"
+                    ],
+                    "description": "dot or square; defaults to the board's shape."
+                },
+                "opacity": {
+                    "type": "number",
+                    "description": "0.1 to 1."
+                },
+                "move": {
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/GameMotion"
+                        }
+                    ],
+                    "description": "How it moves on its own. Without move it stays put."
+                },
+                "edge": {
+                    "type": "string",
+                    "enum": [
+                        "remove",
+                        "wrap",
+                        "bounce",
+                        "stop",
+                        "lose"
+                    ],
+                    "description": "At the edge: remove, wrap, bounce or stop."
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "GameMotion": {
+            "type": "object",
+            "description": "v3: a thing moves by dx and dy (each -1, 0 or 1) once every few ticks.",
+            "properties": {
+                "dx": {
+                    "type": "integer",
+                    "minimum": -1,
+                    "maximum": 1
+                },
+                "dy": {
+                    "type": "integer",
+                    "minimum": -1,
+                    "maximum": 1
+                },
+                "every": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10,
+                    "description": "Move once every this many ticks."
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "GamePlayer": {
+            "type": "object",
+            "description": "v3: the thing the buttons control.",
+            "properties": {
+                "thing": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{0,15}$"
+                },
+                "x": {
+                    "type": "integer",
+                    "description": "Start column; negative counts from the right (-1 is the last). Defaults to the middle."
+                },
+                "y": {
+                    "type": "integer",
+                    "description": "Start row; negative counts from the bottom (-1 is the last). Defaults to the middle."
+                },
+                "control": {
+                    "type": "string",
+                    "enum": [
+                        "steer",
+                        "step"
+                    ],
+                    "description": "steer keeps moving and turns on a button; step moves one cell per press."
+                },
+                "dir": {
+                    "type": "string",
+                    "enum": [
+                        "up",
+                        "down",
+                        "left",
+                        "right"
+                    ],
+                    "description": "Steer: the starting direction."
+                },
+                "every": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10,
+                    "description": "Steer: move once every this many ticks."
+                },
+                "axis": {
+                    "type": "string",
+                    "enum": [
+                        "both",
+                        "x",
+                        "y"
+                    ],
+                    "description": "Which buttons it has: both (4 arrows), x (left and right) or y (up and down)."
+                },
+                "edge": {
+                    "type": "string",
+                    "enum": [
+                        "remove",
+                        "wrap",
+                        "bounce",
+                        "stop",
+                        "lose"
+                    ],
+                    "description": "At the edge: wrap, stop or lose."
+                },
+                "reverse": {
+                    "type": "boolean",
+                    "description": "Steer: allow turning straight back. Never when it has a tail."
+                },
+                "tail": {
+                    "$ref": "#/$defs/GameTail"
+                },
+                "body": {
+                    "$ref": "#/$defs/GameBody"
+                },
+                "fire": {
+                    "$ref": "#/$defs/GameFire"
+                },
+                "fall": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10,
+                    "description": "Falls one row every this many ticks (gravity); 0 means never."
+                },
+                "jump": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4,
+                    "description": "Step: cells moved by the up button."
+                }
+            },
+            "required": [
+                "thing"
+            ],
+            "additionalProperties": false
+        },
+        "GameTail": {
+            "type": "object",
+            "description": "v3: cells that follow the player, like a snake's body.",
+            "properties": {
+                "thing": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{0,15}$"
+                },
+                "length": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32,
+                    "description": "Cells at the start."
+                }
+            },
+            "required": [
+                "thing"
+            ],
+            "additionalProperties": false
+        },
+        "GameBody": {
+            "type": "object",
+            "description": "v3: extra cells drawn around the player, like a ship's wings or a wide paddle.",
+            "properties": {
+                "thing": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{0,15}$"
+                },
+                "cells": {
+                    "type": "array",
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    },
+                    "maxItems": 8,
+                    "description": "Offsets [dx, dy] from the player, each -2 to 2."
+                }
+            },
+            "required": [
+                "thing",
+                "cells"
+            ],
+            "additionalProperties": false
+        },
+        "GameFire": {
+            "type": "object",
+            "description": "v3: the fire button launches this thing from the player; it moves by its own move.",
+            "properties": {
+                "thing": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{0,15}$"
+                },
+                "max": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 8,
+                    "description": "At most this many in flight."
+                }
+            },
+            "required": [
+                "thing"
+            ],
+            "additionalProperties": false
+        },
+        "GameSpawn": {
+            "type": "object",
+            "description": "v3: puts things on the board: at the start, every few ticks, or whenever fewer than keep are left.",
+            "properties": {
+                "thing": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{0,15}$"
+                },
+                "at": {
+                    "type": "string",
+                    "enum": [
+                        "random",
+                        "top",
+                        "bottom",
+                        "left",
+                        "right",
+                        "cells",
+                        "area"
+                    ],
+                    "description": "random free cell, a free cell on one edge (top, bottom, left, right), one of cells, or inside area."
+                },
+                "start": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 64,
+                    "description": "How many at the start. For cells and area, defaults to all of them."
+                },
+                "every": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "One more every this many ticks; 0 means never."
+                },
+                "keep": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 16,
+                    "description": "Keep at least this many on the board."
+                },
+                "max": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 120,
+                    "description": "Never more than this many on the board."
+                },
+                "cells": {
+                    "type": "array",
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    },
+                    "maxItems": 64,
+                    "description": "For at cells: [x, y] pairs, negative counts from the right or bottom."
+                },
+                "area": {
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/GameArea"
+                        }
+                    ],
+                    "description": "For at area."
+                }
+            },
+            "required": [
+                "thing"
+            ],
+            "additionalProperties": false
+        },
+        "GameArea": {
+            "type": "object",
+            "description": "v3: a rectangle of cells. x and y may be negative to count from the right or bottom.",
+            "properties": {
+                "x": {
+                    "type": "integer"
+                },
+                "y": {
+                    "type": "integer"
+                },
+                "w": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 24
+                },
+                "h": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 16
+                }
+            },
+            "required": [
+                "w",
+                "h"
+            ],
+            "additionalProperties": false
+        },
+        "GameHit": {
+            "type": "object",
+            "description": "v3: when a meets b (or b is an edge: top, bottom, left, right), do these actions.",
+            "properties": {
+                "a": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{0,15}$"
+                },
+                "b": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{0,15}$",
+                    "description": "A thing id, or top, bottom, left or right for a leaving the board there."
+                },
+                "do": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "remove_a",
+                            "remove_b",
+                            "score",
+                            "grow",
+                            "life",
+                            "lose",
+                            "win",
+                            "bounce_a",
+                            "bounce_b",
+                            "reset"
+                        ]
+                    },
+                    "maxItems": 6,
+                    "description": "remove_a, remove_b, score, grow, life, lose, win, bounce_a, bounce_b, reset."
+                },
+                "points": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "description": "Points for score."
+                }
+            },
+            "required": [
+                "a",
+                "b",
+                "do"
+            ],
+            "additionalProperties": false
+        },
+        "GameWhen": {
+            "type": "object",
+            "description": "v3: a value rule. Once value reaches at (score, tick and length at or above it, lives at or below it), do the actions and change the settings given. Each rule fires once per game.",
+            "properties": {
+                "value": {
+                    "type": "string",
+                    "enum": [
+                        "score",
+                        "tick",
+                        "lives",
+                        "length"
+                    ]
+                },
+                "at": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9999
+                },
+                "do": {
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "remove_a",
+                            "remove_b",
+                            "score",
+                            "grow",
+                            "life",
+                            "lose",
+                            "win",
+                            "bounce_a",
+                            "bounce_b",
+                            "reset"
+                        ]
+                    },
+                    "maxItems": 6,
+                    "description": "score, grow, life, lose, win or reset."
+                },
+                "points": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "Points for score."
+                },
+                "speed": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10,
+                    "description": "New speed in apps, 1 to 10."
+                },
+                "spawn": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 7,
+                    "description": "Index of a spawn whose every changes."
+                },
+                "every": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "description": "The spawn's new every; 0 stops it."
+                }
+            },
+            "required": [
+                "value",
+                "at"
+            ],
+            "additionalProperties": false
+        },
+        "Node_grid": {
+            "type": "object",
+            "description": "v2: a grid of dots or squares: heatmaps, streaks, year progress. Use values (0 to 1 per cell, row by row) or progress (fills the first cells).",
+            "properties": {
+                "type": {
+                    "const": "grid"
+                },
+                "rows": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 16
+                },
+                "cols": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 32
+                },
+                "values": {
+                    "type": "array",
+                    "items": {
+                        "type": "number"
+                    },
+                    "maxItems": 400,
+                    "description": "Level of each cell from 0 to 1, row by row. Missing cells are 0."
+                },
+                "progress": {
+                    "type": "string",
+                    "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?|\\{\\{ *[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]* *\\}\\})$",
+                    "description": "Fraction of cells to fill from the first one: a number from 0 to 1 or a numeric binding like {{date.year_progress}}."
+                },
+                "cell": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 32
+                },
+                "gap": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 12
+                },
+                "shape": {
+                    "type": "string",
+                    "enum": [
+                        "dot",
+                        "square"
+                    ]
+                },
+                "color": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "track": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$",
+                    "description": "Colour of empty cells."
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type",
+                "rows",
+                "cols"
+            ],
+            "additionalProperties": false
+        },
+        "Node_html": {
+            "type": "object",
+            "description": "v3: a small web page (HTML, CSS and JS) that runs only inside the host app, offline and sandboxed. Home screens show the host's snapshot of it, or label.",
+            "properties": {
+                "type": {
+                    "const": "html"
+                },
+                "html": {
+                    "type": "string",
+                    "maxLength": 16000,
+                    "description": "Body markup. No script, iframe, form, link, meta or base tags; scripts go in js."
+                },
+                "css": {
+                    "type": "string",
+                    "maxLength": 8000
+                },
+                "js": {
+                    "type": "string",
+                    "maxLength": 16000,
+                    "description": "Script run after the page loads. It can call dotspec.tap({...}) with a tap action and read dotspec.theme; it has no network, storage or files."
+                },
+                "height": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 360
+                },
+                "label": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "description": "Shown on home screens until the host has a snapshot."
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type",
+                "html"
+            ],
+            "additionalProperties": false
+        },
+        "Node_icon": {
+            "type": "object",
+            "description": "An icon from the bundled set, or {{weather.icon}}. v2 adds more icons.",
+            "properties": {
+                "type": {
+                    "const": "icon"
+                },
+                "name": {
+                    "type": "string",
+                    "pattern": "^([a-z_]+|\\{\\{ *[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]* *\\}\\})$"
+                },
+                "size": {
+                    "type": "integer",
+                    "minimum": 12,
+                    "maximum": 64
+                },
+                "color": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type",
+                "name"
+            ],
+            "additionalProperties": false
+        },
+        "Node_image": {
+            "type": "object",
+            "description": "v2: a picture the host app supplies under the key src (never a URL). Shows a muted box until the host has it.",
+            "properties": {
+                "type": {
+                    "const": "image"
+                },
+                "src": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]{0,15}$"
+                },
+                "width": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 360
+                },
+                "height": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 360
+                },
+                "fit": {
+                    "type": "string",
+                    "enum": [
+                        "cover",
+                        "contain"
+                    ]
+                },
+                "radius": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32
+                },
+                "pill": {
+                    "type": "boolean",
+                    "description": "Fully rounded: a square image becomes a circle (avatars)."
+                },
+                "scrim": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$",
+                    "description": "Colour laid over the picture, usually with alpha like #00000066, so text on top stays readable."
+                },
+                "blur": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 24
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type",
+                "src"
+            ],
+            "additionalProperties": false
+        },
+        "Node_progress": {
+            "type": "object",
+            "description": "A bar, ring or arc (v2). value is a number from 0 to 1, or a numeric binding such as {{battery.fraction}}.",
+            "properties": {
+                "type": {
+                    "const": "progress"
+                },
+                "value": {
+                    "type": "string",
+                    "pattern": "^(0(\\.[0-9]+)?|1(\\.0+)?|\\{\\{ *[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]* *\\}\\})$"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "bar",
+                        "ring",
+                        "arc"
+                    ]
+                },
+                "color": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "track": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "size": {
+                    "type": "integer",
+                    "minimum": 16,
+                    "maximum": 160,
+                    "description": "Ring diameter."
+                },
+                "thickness": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 16
+                },
+                "segments": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 60,
+                    "description": "v2: split into this many segments; 0 draws one continuous piece."
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type",
+                "value"
+            ],
+            "additionalProperties": false
+        },
+        "Node_row": {
+            "type": "object",
+            "description": "Horizontal stack of children. align: cross-axis (vertical). arrange: main-axis (horizontal).",
+            "properties": {
+                "type": {
+                    "const": "row"
+                },
+                "children": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Node"
+                    },
+                    "maxItems": 10
+                },
+                "padding": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32
+                },
+                "gap": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 24
+                },
+                "align": {
+                    "type": "string",
+                    "enum": [
+                        "start",
+                        "center",
+                        "end"
+                    ]
+                },
+                "arrange": {
+                    "type": "string",
+                    "enum": [
+                        "start",
+                        "center",
+                        "end"
+                    ]
+                },
+                "bg": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "radius": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32
+                },
+                "padTop": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32,
+                    "description": "v2: top padding, overrides padding."
+                },
+                "padBottom": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32,
+                    "description": "v2: bottom padding, overrides padding."
+                },
+                "padStart": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32,
+                    "description": "v2: start (left in LTR) padding, overrides padding."
+                },
+                "padEnd": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32,
+                    "description": "v2: end (right in LTR) padding, overrides padding."
+                },
+                "gradient": {
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/Gradient"
+                        }
+                    ],
+                    "description": "v2: background gradient, drawn instead of bg."
+                },
+                "border": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$",
+                    "description": "v2: border colour."
+                },
+                "borderWidth": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4,
+                    "description": "v2: border width, used with border."
+                },
+                "pill": {
+                    "type": "boolean",
+                    "description": "v2: fully rounded ends; a square box becomes a circle."
+                },
+                "width": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 360,
+                    "description": "v2: fixed width."
+                },
+                "height": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 360,
+                    "description": "v2: fixed height."
+                },
+                "tap": {
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/TapAction"
+                        }
+                    ],
+                    "description": "v3: what a tap on this box does. Android home screens and iOS medium and large widgets honour it; iOS small widgets use the widget's tap."
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type",
+                "children"
+            ],
+            "additionalProperties": false
+        },
+        "Node_shape": {
+            "type": "object",
+            "description": "A dot, line or rounded rectangle. size is the dot diameter or line thickness.",
+            "properties": {
+                "type": {
+                    "const": "shape"
+                },
+                "shape": {
+                    "type": "string",
+                    "enum": [
+                        "dot",
+                        "line",
+                        "rect"
+                    ]
+                },
+                "size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 64
+                },
+                "width": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 320
+                },
+                "height": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 320
+                },
+                "color": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "radius": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type"
+            ],
+            "additionalProperties": false
+        },
+        "Node_spacer": {
+            "type": "object",
+            "description": "Empty space. Without size it grows to fill the remaining space.",
+            "properties": {
+                "type": {
+                    "const": "spacer"
+                },
+                "size": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 48
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type"
+            ],
+            "additionalProperties": false
+        },
+        "Node_stack": {
+            "type": "object",
+            "description": "Children drawn on top of each other, first child at the back.",
+            "properties": {
+                "type": {
+                    "const": "stack"
+                },
+                "children": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Node"
+                    },
+                    "maxItems": 10
+                },
+                "padding": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32
+                },
+                "align": {
+                    "type": "string",
+                    "enum": [
+                        "top_start",
+                        "top",
+                        "top_end",
+                        "start",
+                        "center",
+                        "end",
+                        "bottom_start",
+                        "bottom",
+                        "bottom_end"
+                    ]
+                },
+                "bg": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "radius": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32
+                },
+                "padTop": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32,
+                    "description": "v2: top padding, overrides padding."
+                },
+                "padBottom": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32,
+                    "description": "v2: bottom padding, overrides padding."
+                },
+                "padStart": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32,
+                    "description": "v2: start (left in LTR) padding, overrides padding."
+                },
+                "padEnd": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 32,
+                    "description": "v2: end (right in LTR) padding, overrides padding."
+                },
+                "gradient": {
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/Gradient"
+                        }
+                    ],
+                    "description": "v2: background gradient, drawn instead of bg."
+                },
+                "border": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$",
+                    "description": "v2: border colour."
+                },
+                "borderWidth": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4,
+                    "description": "v2: border width, used with border."
+                },
+                "pill": {
+                    "type": "boolean",
+                    "description": "v2: fully rounded ends; a square box becomes a circle."
+                },
+                "width": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 360,
+                    "description": "v2: fixed width."
+                },
+                "height": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 360,
+                    "description": "v2: fixed height."
+                },
+                "tap": {
+                    "allOf": [
+                        {
+                            "$ref": "#/$defs/TapAction"
+                        }
+                    ],
+                    "description": "v3: what a tap on this box does. Android home screens and iOS medium and large widgets honour it; iOS small widgets use the widget's tap."
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type",
+                "children"
+            ],
+            "additionalProperties": false
+        },
+        "Node_text": {
+            "type": "object",
+            "description": "Text. value may contain bindings like {{time.hm}} or {{onam.days}}.",
+            "properties": {
+                "type": {
+                    "const": "text"
+                },
+                "value": {
+                    "type": "string",
+                    "maxLength": 120
+                },
+                "style": {
+                    "type": "string",
+                    "enum": [
+                        "display",
+                        "headline",
+                        "title",
+                        "body",
+                        "caption",
+                        "label"
+                    ]
+                },
+                "color": {
+                    "type": "string",
+                    "pattern": "^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$"
+                },
+                "align": {
+                    "type": "string",
+                    "enum": [
+                        "start",
+                        "center",
+                        "end"
+                    ]
+                },
+                "maxLines": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4
+                },
+                "font": {
+                    "type": "string",
+                    "enum": [
+                        "sans",
+                        "serif",
+                        "mono",
+                        "condensed",
+                        "noto_sans_malayalam",
+                        "noto_sans_devanagari",
+                        "noto_sans_tamil"
+                    ]
+                },
+                "weight": {
+                    "type": "string",
+                    "enum": [
+                        "thin",
+                        "light",
+                        "regular",
+                        "medium",
+                        "semibold",
+                        "bold",
+                        "black"
+                    ],
+                    "description": "v2: font weight, overrides the style's weight."
+                },
+                "size": {
+                    "type": "integer",
+                    "minimum": 8,
+                    "maximum": 120,
+                    "description": "v2: font size, overrides the style's size."
+                },
+                "strike": {
+                    "type": "boolean",
+                    "description": "v2: strike through, e.g. a done checklist item."
+                },
+                "grow": {
+                    "type": "boolean"
+                },
+                "fill": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "type",
+                "value"
+            ],
+            "additionalProperties": false
+        }
+    }
+}

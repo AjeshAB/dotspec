@@ -158,6 +158,10 @@ object DotSpecAutoFix {
                 gap = clamp("$p.gap", n.gap, 0, Limits.CELL_GAP_MAX),
                 speed = clamp("$p.speed", n.speed, Limits.GAME_SPEED_MIN, Limits.GAME_SPEED_MAX),
             )
+            is HtmlNode -> n.copy(
+                height = clampN("$p.height", n.height, Limits.BOX_MIN, Limits.BOX_MAX),
+                label = n.label?.let { text("$p.label", it, Limits.LABEL_MAX_LEN) },
+            )
             is ImageNode -> n.copy(
                 width = clampN("$p.width", n.width, Limits.BOX_MIN, Limits.BOX_MAX),
                 height = clampN("$p.height", n.height, Limits.BOX_MIN, Limits.BOX_MAX),
