@@ -145,12 +145,92 @@ class DotSpecGlanceRenderer(
 
     // ---- containers ------------------------------------------------------------------------
 
-    private fun containerModifier(outer: GlanceModifier, padding: Int, bg: String?, radius: Int): GlanceModifier {
+    /**
+     * Draws a column, row or stack box: fixed size, then the border as an outer box in the
+     * border colour, then the gradient or background, corners and padding. [content] gets
+     * the modifier for the Column, Row or Box itself.
+     */
+    @Composable
+    private fun Container(node: ContainerNode, outer: GlanceModifier, content: @Composable (GlanceModifier) -> Unit) {
+        val widget = LocalSize.current
         var m = outer
-        if (bg != null) m = m.background(color(bg))
-        if (radius > 0) m = m.cornerRadius(radius.dp)
-        if (padding > 0) m = m.padding(padding.dp)
+        node.width?.let { m = m.width(it.dp) }
+        node.height?.let { m = m.height(it.dp) }
+        val w = node.width ?: widget.width.value.toInt()
+        val h = node.height ?: widget.height.value.toInt()
+        val radius = if (node.pill) minOf(w, h) / 2f else node.radius.toFloat()
+        val border = node.border
+        if (border == null) {
+            content(paint(m, node, w, h, radius))
+            return
+        }
+        val bw = node.borderWidth
+        val fills = node === spec.root || node.fill || node.grow
+        var inner: GlanceModifier = GlanceModifier
+        if (fills || node.width != null) inner = inner.fillMaxWidth()
+        if (fills || node.height != null) inner = inner.fillMaxHeight()
+        Box(m.background(color(border)).cornerRadius(radius.dp).padding(bw.dp)) {
+            content(paint(inner, node, w - 2 * bw, h - 2 * bw, (radius - bw).coerceAtLeast(0f)))
+        }
+    }
+
+    private fun paint(outer: GlanceModifier, node: ContainerNode, wDp: Int, hDp: Int, radius: Float): GlanceModifier {
+        var m = outer
+        val gradient = node.gradient
+        val bg = node.bg
+        if (gradient != null) {
+            val colors = gradient.colors.map { argb(it) }.toIntArray()
+            val bmp = Bitmaps.gradient(wDp.coerceAtLeast(1), hDp.coerceAtLeast(1), colors, gradient.angle, radius, density)
+            m = m.background(ImageProvider(bmp), ContentScale.FillBounds)
+        } else if (bg != null) {
+            m = m.background(color(bg))
+        }
+        if (radius > 0f) m = m.cornerRadius(radius.dp)
+        val i = node.insets
+        if (i.top > 0 || i.end > 0 || i.bottom > 0 || i.start > 0) {
+            m = m.padding(start = i.start.dp, top = i.top.dp, end = i.end.dp, bottom = i.bottom.dp)
+        }
         return m
+    }
+
+    @Composable
+    private fun ColumnView(node: ColumnNode, outer: GlanceModifier) = Container(node, outer) { m ->
+        Column(
+            modifier = m,
+            horizontalAlignment = horizontal(node.align),
+            verticalAlignment = vertical(node.arrange),
+        ) {
+            node.children.forEachIndexed { i, child ->
+                if (i > 0 && node.gap > 0) Spacer(GlanceModifier.height(node.gap.dp))
+                NodeView(child, columnChildModifier(child))
+            }
+        }
+    }
+
+    @Composable
+    private fun RowView(node: RowNode, outer: GlanceModifier) = Container(node, outer) { m ->
+        Row(
+            modifier = m,
+            horizontalAlignment = horizontal(node.arrange),
+            verticalAlignment = vertical(node.align),
+        ) {
+            node.children.forEachIndexed { i, child ->
+                if (i > 0 && node.gap > 0) Spacer(GlanceModifier.width(node.gap.dp))
+                NodeView(child, rowChildModifier(child))
+            }
+        }
+    }
+
+    @Composable
+    private fun StackView(node: StackNode, outer: GlanceModifier) = Container(node, outer) { m ->
+        Box(
+            modifier = m,
+            contentAlignment = stackAlignment(node.align),
+        ) {
+            node.children.forEach { child ->
+                NodeView(child, if (child.fill || child.grow) GlanceModifier.fillMaxSize() else GlanceModifier)
+            }
+        }
     }
 
     private fun Node.takesRemainingSpace() = grow || (this is SpacerNode && size == null)
