@@ -34,7 +34,7 @@ The format is defined in [SPEC.md](SPEC.md) and in the generated JSON Schema,
 | `kotlin/dotspec-core` | Kotlin Multiplatform (JVM, Android, iOS): model, strict parser, validator, auto-fix, binding resolver, JSON Schema generator. The reference implementation. |
 | `kotlin/dotspec-compose` | Compose Multiplatform renderer for in-app previews and galleries (Android, desktop, iOS). |
 | `android/dotspec-glance` | Android home-screen renderer built on Jetpack Glance, plus a ready-made `DotSpecAppWidget`. |
-| `ios/DotSpecKit` | Swift package `DotSpecKit`: model, validator, resolver, `DotSpecView` (SwiftUI) and WidgetKit helpers. The manifest is `Package.swift` at the repo root. |
+| `ios/DotSpecKit` | Swift package `DotSpecKit`: model, validator, auto-fix, resolver, `DotSpecView` (SwiftUI) and WidgetKit helpers. The manifest is `Package.swift` at the repo root. |
 | `rust` | Rust crate `dotspec`: parser, validator, auto-fix and binding table, for servers. |
 | `conformance` | Shared test corpus: invalid specs with the error each must raise, and expected binding output. Every implementation runs it. |
 | `android/demo`, `ios/Demo` | Demo apps: a gallery of the samples and home-screen widgets that show them. |
@@ -136,6 +136,24 @@ result.errors.forEach { println(it) }   // each issue has a path, a code and a r
 let (spec, result) = DotSpecValidator.validate(json: data)
 ```
 
+### Auto-fix
+
+Every implementation can repair small, unambiguous problems before validating, so a
+nearly-right answer from an AI model does not cost a retry: numbers outside their range are
+clamped, over-long text is cut to the limit and extra children are dropped. Anything else is
+left for the validator to report.
+
+```kotlin
+val (fixed, fixes) = DotSpecAutoFix.fix(spec)
+```
+
+```swift
+let result = DotSpecAutoFix.fix(json: data)   // result.json, result.fixes
+```
+
+The Swift version works on the JSON (DotSpec is Decodable only on Swift) and returns the
+input bytes unchanged when there is nothing to fix.
+
 ## Building and testing
 
 ```sh
@@ -143,7 +161,7 @@ let (spec, result) = DotSpecValidator.validate(json: data)
 ./gradlew :dotspec-core:generateJsonSchema   # rewrites schema/dotspec.v1.schema.json
 ./gradlew :dotspec-compose:desktopTest # renders every sample to PNG under build/goldens
 (cd rust && cargo test)                # Rust validator on the same corpus
-swift test                             # Swift validator and resolver (macOS)
+swift test                             # Swift validator, auto-fix and resolver (macOS)
 ```
 
 The Android modules (`dotspec-glance`, `demo-android`) are included only when an Android SDK

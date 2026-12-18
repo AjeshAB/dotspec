@@ -8,6 +8,6 @@ First public version.
 - Kotlin Multiplatform core: strict parser, validator, auto-fix and binding resolver.
 - Android Glance renderer with a ready-made `DotSpecAppWidget`.
 - Compose Multiplatform preview renderer.
-- Swift package `DotSpecKit`: validator, resolver, SwiftUI `DotSpecView` and WidgetKit helpers.
+- Swift package `DotSpecKit`: validator, auto-fix (on the JSON), resolver, SwiftUI `DotSpecView` and WidgetKit helpers.
 - Rust crate `dotspec`: parser, validator and auto-fix.
 - Shared conformance corpus, 20 sample widgets and demo apps for Android and iOS.
