@@ -1,0 +1,34 @@
+{
+  "v": 2,
+  "size": "medium",
+  "theme": { "bg": "#F7F7F5", "fg": "#18181B", "accent": "#2563EB", "muted": "#A1A1AA", "radius": 24 },
+  "root": {
+    "type": "column", "padding": 14, "gap": 5,
+    "children": [
+      { "type": "row", "align": "center", "fill": true, "children": [
+        { "type": "text", "value": "Today", "style": "title", "weight": "bold", "maxLines": 1 },
+        { "type": "spacer" },
+        { "type": "row", "pill": true, "bg": "#2563EB1F", "padStart": 8, "padEnd": 8, "padTop": 3, "padBottom": 3, "children": [
+          { "type": "text", "value": "2 of 4 done", "style": "label", "color": "accent", "maxLines": 1 }
+        ]}
+      ]},
+      { "type": "row", "gap": 8, "align": "center", "children": [
+        { "type": "icon", "name": "check_circle", "size": 16, "color": "accent" },
+        { "type": "text", "value": "Morning run", "style": "body", "color": "muted", "strike": true, "maxLines": 1 }
+      ]},
+      { "type": "row", "gap": 8, "align": "center", "children": [
+        { "type": "icon", "name": "check_circle", "size": 16, "color": "accent" },
+        { "type": "text", "value": "Reply to Meera", "style": "body", "color": "muted", "strike": true, "maxLines": 1 }
+      ]},
+      { "type": "row", "gap": 8, "align": "center", "children": [
+        { "type": "icon", "name": "circle", "size": 16, "color": "muted" },
+        { "type": "text", "value": "Book flights", "style": "body", "maxLines": 1 }
+      ]},
+      { "type": "row", "gap": 8, "align": "center", "children": [
+        { "type": "icon", "name": "circle", "size": 16, "color": "muted" },
+        { "type": "text", "value": "Gym at 6", "style": "body", "maxLines": 1 }
+      ]},
+      { "type": "progress", "kind": "bar", "value": "0.5", "segments": 4, "thickness": 5, "fill": true, "track": "#E4E4E7" }
+    ]
+  }
+}

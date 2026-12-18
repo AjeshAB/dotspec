@@ -40,7 +40,13 @@ public enum DotSpecValidator {
         var issues: [Issue] = []
         func err(_ p: String, _ code: String, _ msg: String) { issues.append(Issue(path: p, code: code, message: msg, severity: .error)) }
 
-        if spec.v != Limits.version { err("$.v", "version", "Only DotSpec v\(Limits.version) is supported.") }
+        if spec.v < Limits.v1 || spec.v > Limits.version {
+            err("$.v", "version", "Unknown DotSpec version \(spec.v); use 1 or \(Limits.version).")
+        } else if spec.v < 2 {
+            for f in Versions.v2Features(spec) {
+                err(f.path, "version", "This uses \(f.what), which needs DotSpec v2; set \"v\": 2.")
+            }
+        }
 
         let t = spec.theme
         for (k, v) in [("bg", t.bg), ("fg", t.fg), ("accent", t.accent), ("muted", t.muted)] where !Colors.isHex(v) {
@@ -87,7 +93,11 @@ public enum DotSpecValidator {
             for (i, child) in (node.container?.children ?? []).enumerated() { visit(child, "\(path).children[\(i)]", depth + 1) }
         }
         visit(spec.root, "$.root", 1)
-        if count > Limits.maxNodes { err("$.root", "node_count", "Too many nodes (\(count)); the limit is \(Limits.maxNodes).") }
+        let maxNodes = Limits.maxNodes(spec.v)
+        if count > maxNodes {
+            let more = spec.v < 2 && count <= Limits.maxNodesV2 ? " DotSpec v2 allows \(Limits.maxNodesV2)." : ""
+            err("$.root", "node_count", "Too many nodes (\(count)); the limit is \(maxNodes).\(more)")
+        }
         if maxDepth > Limits.maxDepth { err("$.root", "depth", "Tree is \(maxDepth) levels deep; the limit is \(Limits.maxDepth).") }
         return ValidationResult(issues: issues)
     }
@@ -105,6 +115,20 @@ public enum DotSpecValidator {
             range(&issues, "\(path).radius", c.radius, 0...Limits.radiusMax)
             color("\(path).bg", c.bg)
             if c.kind != .stack { range(&issues, "\(path).gap", c.gap, 0...Limits.gapMax) }
+            for (name, v) in [("padTop", c.padTop), ("padBottom", c.padBottom), ("padStart", c.padStart), ("padEnd", c.padEnd)] {
+                if let v { range(&issues, "\(path).\(name)", v, 0...Limits.paddingMax) }
+            }
+            if let g = c.gradient {
+                if g.colors.count < 2 || g.colors.count > Limits.gradientMaxColors {
+                    err("\(path).gradient.colors", "gradient", "A gradient needs 2 or \(Limits.gradientMaxColors) colours.")
+                }
+                for (i, col) in g.colors.enumerated() { color("\(path).gradient.colors[\(i)]", col) }
+                range(&issues, "\(path).gradient.angle", g.angle, 0...359)
+            }
+            color("\(path).border", c.border)
+            range(&issues, "\(path).borderWidth", c.borderWidth, Limits.border)
+            if let w = c.width { range(&issues, "\(path).width", w, Limits.box) }
+            if let h = c.height { range(&issues, "\(path).height", h, Limits.box) }
         }
 
         switch node {
@@ -115,6 +139,7 @@ public enum DotSpecValidator {
             text(&issues, "\(path).value", t.value, Limits.textMaxLen)
             range(&issues, "\(path).maxLines", t.maxLines, Limits.maxLines)
             color("\(path).color", t.color)
+            if let size = t.size { range(&issues, "\(path).size", size, Limits.textSize) }
             template(spec, "\(path).value", t.value, &issues)
         case .icon(let i):
             range(&issues, "\(path).size", i.size, Limits.icon)
@@ -132,24 +157,108 @@ public enum DotSpecValidator {
             range(&issues, "\(path).thickness", p.thickness, Limits.thickness)
             color("\(path).color", p.color)
             color("\(path).track", p.track)
-            if let literal = Double(p.value.trimmingCharacters(in: .whitespaces)) {
-                if literal < 0 || literal > 1 { err("\(path).value", "range", "Progress value must be between 0 and 1.") }
-            } else if let b = Templates.single(p.value) {
-                let def = Bindings.lookup(spec, b)
-                if def == nil || def!.kind != .number {
-                    err("\(path).value", "binding", "\(b) is not a numeric binding. Try {{battery.fraction}}, {{date.year_progress}} or a countdown's progress.")
-                } else if b.field == "progress", !countdownHasFrom(spec, b.namespace) {
-                    err("\(path).value", "binding", "\(b) needs a from date on data source \"\(b.namespace)\".")
-                }
-            } else {
-                err("\(path).value", "value", "Use a number from 0 to 1 or one numeric binding.")
-            }
+            range(&issues, "\(path).segments", p.segments, 0...Limits.segmentsMax)
+            fraction(spec, "\(path).value", p.value, &issues)
         case .shape(let s):
             range(&issues, "\(path).size", s.size, Limits.shapeSize)
             if let w = s.width { range(&issues, "\(path).width", w, Limits.rect) }
             if let h = s.height { range(&issues, "\(path).height", h, Limits.rect) }
             range(&issues, "\(path).radius", s.radius, 0...Limits.radiusMax)
             color("\(path).color", s.color)
+        case .chart(let n):
+            if !Limits.chartValues.contains(n.values.count) {
+                err("\(path).values", "values", "A chart needs \(Limits.chartValues.lowerBound) to \(Limits.chartValues.upperBound) values.")
+            }
+            for (i, v) in n.values.enumerated() where !v.isFinite || v < 0 || v > Limits.chartValueMax {
+                err("\(path).values[\(i)]", "range", "Chart values go from 0 to \(Int(Limits.chartValueMax)).")
+            }
+            if let m = n.max, !m.isFinite || m <= 0 || m > Limits.chartValueMax {
+                err("\(path).max", "range", "max must be above 0 and at most \(Int(Limits.chartValueMax)).")
+            }
+            if let h = n.highlight, h < 0 || h >= n.values.count {
+                err("\(path).highlight", "range", "highlight is an index into values: 0 to \(n.values.count - 1).")
+            }
+            range(&issues, "\(path).height", n.height, Limits.chartSize)
+            if let w = n.width { range(&issues, "\(path).width", w, Limits.chartSize.lowerBound...Limits.box.upperBound) }
+            range(&issues, "\(path).gap", n.gap, 0...Limits.chartGapMax)
+            range(&issues, "\(path).radius", n.radius, 0...Limits.chartRadiusMax)
+            range(&issues, "\(path).thickness", n.thickness, Limits.line)
+            color("\(path).color", n.color)
+            color("\(path).dim", n.dim)
+            color("\(path).track", n.track)
+        case .grid(let n):
+            range(&issues, "\(path).rows", n.rows, 1...Limits.gridRowsMax)
+            range(&issues, "\(path).cols", n.cols, 1...Limits.gridColsMax)
+            let cells = n.rows.multipliedReportingOverflow(by: n.cols).partialValue
+            if cells > Limits.gridMaxCells { err(path, "cells", "The grid has \(cells) cells; the limit is \(Limits.gridMaxCells).") }
+            if n.values != nil, n.progress != nil { err(path, "grid", "Use values or progress, not both.") }
+            if let vs = n.values {
+                if vs.count > cells { err("\(path).values", "values", "values has \(vs.count) entries but the grid has \(cells) cells.") }
+                for (i, v) in vs.enumerated() where !v.isFinite || v < 0 || v > 1 {
+                    err("\(path).values[\(i)]", "range", "Grid values go from 0 to 1.")
+                }
+            }
+            if let p = n.progress { fraction(spec, "\(path).progress", p, &issues) }
+            range(&issues, "\(path).cell", n.cell, Limits.cell)
+            range(&issues, "\(path).gap", n.gap, 0...Limits.cellGapMax)
+            color("\(path).color", n.color)
+            color("\(path).track", n.track)
+        case .dotmatrix(let n):
+            text(&issues, "\(path).value", n.value, Limits.dotMatrixMaxLen)
+            template(spec, "\(path).value", n.value, &issues)
+            if let segments = try? Templates.parse(n.value) {
+                var bad: [Character] = []
+                for case .literal(let t) in segments {
+                    for c in t where !DotMatrixFont.supports(c) && !bad.contains(c) { bad.append(c) }
+                }
+                if !bad.isEmpty {
+                    let list = bad.map { "\"\($0)\"" }.joined(separator: " ")
+                    err("\(path).value", "glyph", "The dot-matrix font has no \(list). It has digits, A to Z, space and : . , - + / % ' ! ? # °.")
+                }
+            }
+            range(&issues, "\(path).dot", n.dot, Limits.dot)
+            range(&issues, "\(path).gap", n.gap, 0...Limits.dotGapMax)
+            color("\(path).color", n.color)
+            color("\(path).off", n.off)
+        case .clock(let n):
+            range(&issues, "\(path).size", n.size, Limits.clock)
+            color("\(path).face", n.face)
+            color("\(path).hands", n.hands)
+            color("\(path).accent", n.accent)
+            color("\(path).tickColor", n.tickColor)
+            if let z = n.zone {
+                var isClock = false
+                if case .clock = spec.source(z) { isClock = true }
+                if !isClock {
+                    err("\(path).zone", "zone", "zone must name a clock data source, e.g. {\"dubai\": {\"source\": \"clock\", \"tz\": \"Asia/Dubai\"}}.")
+                }
+            }
+        case .image(let n):
+            if !matches(dataKey, n.src) {
+                err("\(path).src", "image_src", "src is a key the app supplies a picture for: lowercase letters, digits and _, up to 16 chars. Links are not allowed.")
+            }
+            if let w = n.width { range(&issues, "\(path).width", w, Limits.box) }
+            if let h = n.height { range(&issues, "\(path).height", h, Limits.box) }
+            range(&issues, "\(path).radius", n.radius, 0...Limits.radiusMax)
+            range(&issues, "\(path).blur", n.blur, 0...Limits.blurMax)
+            color("\(path).scrim", n.scrim)
+        }
+    }
+
+    /// A 0 to 1 literal or one numeric binding (progress values, grid progress).
+    private static func fraction(_ spec: DotSpec, _ path: String, _ value: String, _ issues: inout [Issue]) {
+        func err(_ code: String, _ msg: String) { issues.append(Issue(path: path, code: code, message: msg, severity: .error)) }
+        if let literal = Double(value.trimmingCharacters(in: .whitespaces)) {
+            if literal < 0 || literal > 1 { err("range", "Progress value must be between 0 and 1.") }
+        } else if let b = Templates.single(value) {
+            let def = Bindings.lookup(spec, b)
+            if def == nil || def!.kind != .number {
+                err("binding", "\(b) is not a numeric binding. Try {{battery.fraction}}, {{date.year_progress}} or a countdown's progress.")
+            } else if b.field == "progress", !countdownHasFrom(spec, b.namespace) {
+                err("binding", "\(b) needs a from date on data source \"\(b.namespace)\".")
+            }
+        } else {
+            err("value", "Use a number from 0 to 1 or one numeric binding.")
         }
     }
 

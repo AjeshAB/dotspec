@@ -1,0 +1,11 @@
+{
+  "v": 2,
+  "size": "small",
+  "theme": { "bg": "#0C0C0E", "fg": "#F5F5F5", "accent": "#FF9F0A", "muted": "#5A5A60", "radius": 28, "pill": true },
+  "root": {
+    "type": "stack", "align": "center", "padding": 10,
+    "children": [
+      { "type": "clock", "size": 132, "face": "#18181B", "ticks": "minutes", "hands": "fg", "accent": "accent" }
+    ]
+  }
+}

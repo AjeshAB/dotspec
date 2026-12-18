@@ -2,6 +2,7 @@ package io.github.ajeshab.dotspec.schema
 
 import io.github.ajeshab.dotspec.Doc
 import io.github.ajeshab.dotspec.DotSpec
+import io.github.ajeshab.dotspec.Limits
 import io.github.ajeshab.dotspec.MaxItems
 import io.github.ajeshab.dotspec.MaxLen
 import io.github.ajeshab.dotspec.Pattern
@@ -30,7 +31,8 @@ import kotlinx.serialization.json.putJsonObject
 object JsonSchemaGenerator {
     private const val DEFAULT_DISCRIMINATOR = "type"
 
-    fun dotSpecSchema(): JsonObject = generate(DotSpec.serializer().descriptor, "https://raw.githubusercontent.com/AjeshAB/dotspec/main/schema/dotspec.v1.schema.json")
+    /** The schema of the newest version. Earlier versions keep their frozen files in schema/. */
+    fun dotSpecSchema(): JsonObject = generate(DotSpec.serializer().descriptor, "https://raw.githubusercontent.com/AjeshAB/dotspec/main/schema/dotspec.v${Limits.VERSION}.schema.json")
 
     fun generate(root: SerialDescriptor, id: String): JsonObject {
         val defs = linkedMapOf<String, JsonElement>()
@@ -38,7 +40,7 @@ object JsonSchemaGenerator {
         return buildJsonObject {
             put("\$schema", "https://json-schema.org/draft/2020-12/schema")
             put("\$id", id)
-            put("title", "DotSpec v1")
+            put("title", "DotSpec v${Limits.VERSION}")
             (rootSchema as JsonObject).forEach { (k, v) -> put(k, v) }
             putJsonObject("\$defs") { defs.forEach { (k, v) -> put(k, v) } }
         }

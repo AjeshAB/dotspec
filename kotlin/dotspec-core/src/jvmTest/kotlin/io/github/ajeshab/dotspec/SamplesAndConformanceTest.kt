@@ -27,8 +27,26 @@ class SamplesAndConformanceTest {
     private val mapper = ObjectMapper()
 
     @Test
-    fun `there are 20 samples`() {
-        assertEquals(20, samples.size, samples.joinToString { it.name })
+    fun `there are 31 samples`() {
+        assertEquals(31, samples.size, samples.joinToString { it.name })
+    }
+
+    @Test
+    fun `v1 samples still pass the frozen v1 schema`() {
+        val v1 = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012)
+            .getSchema(File(System.getProperty("dotspec.schema.v1")).readText())
+        val v1Samples = samples.filter { mapper.readTree(it)["v"].asInt() == 1 }
+        assertEquals(20, v1Samples.size)
+        val problems = v1Samples.flatMap { f -> v1.validate(mapper.readTree(f)).map { "${f.name}: ${it.message}" } }
+        assertTrue(problems.isEmpty(), problems.joinToString("\n"))
+    }
+
+    @Test
+    fun `each sample says the lowest version it needs`() {
+        samples.forEach { f ->
+            val spec = (DotSpecJson.parse(f.readText()) as DotSpecJson.ParseResult.Ok).spec
+            assertEquals(Versions.required(spec), spec.v, f.name)
+        }
     }
 
     @Test

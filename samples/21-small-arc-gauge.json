@@ -1,0 +1,16 @@
+{
+  "v": 2,
+  "size": "small",
+  "theme": { "bg": "#0E1A14", "fg": "#E8F5EC", "accent": "#7CE0A3", "muted": "#24382C", "radius": 28 },
+  "root": {
+    "type": "stack", "align": "center", "padding": 12,
+    "children": [
+      { "type": "progress", "kind": "arc", "value": "{{battery.fraction}}", "size": 124, "thickness": 12 },
+      { "type": "column", "align": "center", "children": [
+        { "type": "icon", "name": "bolt", "size": 18, "color": "accent" },
+        { "type": "text", "value": "{{battery.level}}%", "style": "headline", "weight": "bold", "align": "center", "maxLines": 1 },
+        { "type": "text", "value": "Battery", "style": "caption", "color": "#8FB39C", "align": "center", "maxLines": 1 }
+      ]}
+    ]
+  }
+}

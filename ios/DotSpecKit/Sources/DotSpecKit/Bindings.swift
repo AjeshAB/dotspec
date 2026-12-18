@@ -80,6 +80,13 @@ public enum Bindings {
             case .text(let t): scan(t.value)
             case .icon(let i): scan(i.name)
             case .progress(let p): scan(p.value)
+            case .grid(let g): if let p = g.progress { scan(p) }
+            case .dotmatrix(let d):
+                // A drawn clock is not the system clock: it changes only when the widget redraws.
+                Templates.bindings(in: d.value).forEach {
+                    if let def = lookup(spec, $0) { out.insert(def.volatility == .clock ? .minute : def.volatility) }
+                }
+            case .clock: out.insert(.clock)
             default: break
             }
         }

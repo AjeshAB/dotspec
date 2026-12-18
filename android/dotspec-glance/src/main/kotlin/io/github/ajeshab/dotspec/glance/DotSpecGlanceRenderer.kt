@@ -1,6 +1,10 @@
 package io.github.ajeshab.dotspec.glance
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Paint
+import android.graphics.drawable.Icon
+import android.os.Build
 import android.util.TypedValue
 import android.view.Gravity
 import android.widget.RemoteViews
@@ -11,6 +15,7 @@ import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
+import androidx.glance.LocalSize
 import androidx.glance.ImageProvider
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.AndroidRemoteViews
@@ -22,6 +27,7 @@ import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.ColumnScope
 import androidx.glance.layout.Row
 import androidx.glance.layout.RowScope
@@ -37,17 +43,26 @@ import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
+import androidx.glance.text.TextDecoration
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import io.github.ajeshab.dotspec.Align
 import io.github.ajeshab.dotspec.BindingResolver
+import io.github.ajeshab.dotspec.ChartNode
+import io.github.ajeshab.dotspec.ClockNode
+import io.github.ajeshab.dotspec.ClockSource
 import io.github.ajeshab.dotspec.ClockText
 import io.github.ajeshab.dotspec.Colors
 import io.github.ajeshab.dotspec.ColumnNode
+import io.github.ajeshab.dotspec.ContainerNode
 import io.github.ajeshab.dotspec.DeviceSnapshot
+import io.github.ajeshab.dotspec.DotMatrixNode
 import io.github.ajeshab.dotspec.DotSpec
 import io.github.ajeshab.dotspec.FontToken
+import io.github.ajeshab.dotspec.Geometry
+import io.github.ajeshab.dotspec.GridNode
 import io.github.ajeshab.dotspec.IconNode
+import io.github.ajeshab.dotspec.ImageNode
 import io.github.ajeshab.dotspec.Node
 import io.github.ajeshab.dotspec.ProgressKind
 import io.github.ajeshab.dotspec.ProgressNode
@@ -58,7 +73,7 @@ import io.github.ajeshab.dotspec.SpacerNode
 import io.github.ajeshab.dotspec.StackAlign
 import io.github.ajeshab.dotspec.StackNode
 import io.github.ajeshab.dotspec.TextNode
-import io.github.ajeshab.dotspec.TextStyleToken
+import io.github.ajeshab.dotspec.insets
 
 /**
  * Draws a validated [DotSpec] as Glance composables inside an app widget.
@@ -69,8 +84,15 @@ import io.github.ajeshab.dotspec.TextStyleToken
  * - grow (and spacers without size) use defaultWeight() in the parent's scope.
  * - Text with a clock binding is a real TextClock (via AndroidRemoteViews), so the time
  *   ticks every minute without spending the widget's refresh budget.
- * - Rings and dots are bitmaps; bars are LinearProgressIndicator.
- * - cornerRadius only clips on Android 12+; older launchers show square corners.
+ * - Rings, arcs and dots are bitmaps; bars are LinearProgressIndicator, segmented bars a Row.
+ * - v2 charts, grids, dot-matrix text, gradients and images are bitmaps drawn at refresh time,
+ *   so dot-matrix text with a time binding changes only when the widget updates.
+ * - Analog clocks are a real AnalogClock on Android 12+ and tick by themselves; older
+ *   launchers get a picture of the clock at refresh time.
+ * - Borders are a box in the border colour around the content.
+ * - cornerRadius only clips on Android 12+; older launchers show square corners, except for
+ *   gradients and images, whose corners are drawn into the bitmap.
+ * - Text weight comes in three steps: normal, medium and bold.
  */
 class DotSpecGlanceRenderer(
     private val context: Context,
@@ -78,6 +100,8 @@ class DotSpecGlanceRenderer(
     device: DeviceSnapshot,
     /** What a tap on the widget does, for example actionStartActivity<MainActivity>(). */
     private val onClick: Action? = null,
+    /** Pictures for image nodes, by src key. Missing keys show a muted placeholder. */
+    private val images: Map<String, Bitmap> = emptyMap(),
 ) {
     private val resolver = BindingResolver(spec, device)
     private val density = context.resources.displayMetrics.density
@@ -85,9 +109,11 @@ class DotSpecGlanceRenderer(
     /** The whole widget: theme background, corner radius and the layout tree. */
     @Composable
     fun Content(modifier: GlanceModifier = GlanceModifier.fillMaxSize()) {
+        val size = LocalSize.current
+        val radius = if (spec.theme.pill) minOf(size.width.value, size.height.value) / 2 else spec.theme.radius.toFloat()
         var m = modifier
             .background(color(spec.theme.bg))
-            .cornerRadius(spec.theme.radius.dp)
+            .cornerRadius(radius.dp)
             .appWidgetBackground()
         onClick?.let { m = m.clickable(it) }
         Box(
@@ -109,23 +135,68 @@ class DotSpecGlanceRenderer(
             is IconNode -> IconView(node, outer)
             is ProgressNode -> ProgressView(node, outer)
             is ShapeNode -> ShapeView(node, outer)
+            is ChartNode -> ChartView(node, outer)
+            is GridNode -> GridView(node, outer)
+            is DotMatrixNode -> DotMatrixView(node, outer)
+            is ClockNode -> ClockView(node, outer)
+            is ImageNode -> ImageView(node, outer)
         }
     }
 
     // ---- containers ------------------------------------------------------------------------
 
-    private fun containerModifier(outer: GlanceModifier, padding: Int, bg: String?, radius: Int): GlanceModifier {
+    /**
+     * Draws a column, row or stack box: fixed size, then the border as an outer box in the
+     * border colour, then the gradient or background, corners and padding. [content] gets
+     * the modifier for the Column, Row or Box itself.
+     */
+    @Composable
+    private fun Container(node: ContainerNode, outer: GlanceModifier, content: @Composable (GlanceModifier) -> Unit) {
+        val widget = LocalSize.current
         var m = outer
-        if (bg != null) m = m.background(color(bg))
-        if (radius > 0) m = m.cornerRadius(radius.dp)
-        if (padding > 0) m = m.padding(padding.dp)
+        node.width?.let { m = m.width(it.dp) }
+        node.height?.let { m = m.height(it.dp) }
+        val w = node.width ?: widget.width.value.toInt()
+        val h = node.height ?: widget.height.value.toInt()
+        val radius = if (node.pill) minOf(w, h) / 2f else node.radius.toFloat()
+        val border = node.border
+        if (border == null) {
+            content(paint(m, node, w, h, radius))
+            return
+        }
+        val bw = node.borderWidth
+        val fills = (node as Node).let { it === spec.root || it.fill || it.grow }
+        var inner: GlanceModifier = GlanceModifier
+        if (fills || node.width != null) inner = inner.fillMaxWidth()
+        if (fills || node.height != null) inner = inner.fillMaxHeight()
+        Box(m.background(color(border)).cornerRadius(radius.dp).padding(bw.dp)) {
+            content(paint(inner, node, w - 2 * bw, h - 2 * bw, (radius - bw).coerceAtLeast(0f)))
+        }
+    }
+
+    private fun paint(outer: GlanceModifier, node: ContainerNode, wDp: Int, hDp: Int, radius: Float): GlanceModifier {
+        var m = outer
+        val gradient = node.gradient
+        val bg = node.bg
+        if (gradient != null) {
+            val colors = gradient.colors.map { argb(it) }.toIntArray()
+            val bmp = Bitmaps.gradient(wDp.coerceAtLeast(1), hDp.coerceAtLeast(1), colors, gradient.angle, radius, density)
+            m = m.background(ImageProvider(bmp), ContentScale.FillBounds)
+        } else if (bg != null) {
+            m = m.background(color(bg))
+        }
+        if (radius > 0f) m = m.cornerRadius(radius.dp)
+        val i = node.insets
+        if (i.top > 0 || i.end > 0 || i.bottom > 0 || i.start > 0) {
+            m = m.padding(start = i.start.dp, top = i.top.dp, end = i.end.dp, bottom = i.bottom.dp)
+        }
         return m
     }
 
     @Composable
-    private fun ColumnView(node: ColumnNode, outer: GlanceModifier) {
+    private fun ColumnView(node: ColumnNode, outer: GlanceModifier) = Container(node, outer) { m ->
         Column(
-            modifier = containerModifier(outer, node.padding, node.bg, node.radius),
+            modifier = m,
             horizontalAlignment = horizontal(node.align),
             verticalAlignment = vertical(node.arrange),
         ) {
@@ -137,9 +208,9 @@ class DotSpecGlanceRenderer(
     }
 
     @Composable
-    private fun RowView(node: RowNode, outer: GlanceModifier) {
+    private fun RowView(node: RowNode, outer: GlanceModifier) = Container(node, outer) { m ->
         Row(
-            modifier = containerModifier(outer, node.padding, node.bg, node.radius),
+            modifier = m,
             horizontalAlignment = horizontal(node.arrange),
             verticalAlignment = vertical(node.align),
         ) {
@@ -151,9 +222,9 @@ class DotSpecGlanceRenderer(
     }
 
     @Composable
-    private fun StackView(node: StackNode, outer: GlanceModifier) {
+    private fun StackView(node: StackNode, outer: GlanceModifier) = Container(node, outer) { m ->
         Box(
-            modifier = containerModifier(outer, node.padding, node.bg, node.radius),
+            modifier = m,
             contentAlignment = stackAlignment(node.align),
         ) {
             node.children.forEach { child ->
@@ -194,10 +265,11 @@ class DotSpecGlanceRenderer(
             maxLines = node.maxLines,
             style = TextStyle(
                 color = color(node.color),
-                fontSize = node.style.sizeSp.sp,
-                fontWeight = weight(node.style),
+                fontSize = (node.size ?: node.style.sizeSp).sp,
+                fontWeight = weight(weightOf(node)),
                 textAlign = textAlign(node.align),
-                fontFamily = family(font, node.style),
+                fontFamily = family(font, weightOf(node)),
+                textDecoration = if (node.strike) TextDecoration.LineThrough else null,
             ),
         )
     }
@@ -208,9 +280,9 @@ class DotSpecGlanceRenderer(
             FontToken.MONO -> R.layout.dotspec_clock_mono
             FontToken.CONDENSED -> R.layout.dotspec_clock_condensed
             else -> when {
-                node.style.weight <= 300 -> R.layout.dotspec_clock_sans_light
-                node.style.weight >= 600 -> R.layout.dotspec_clock_sans_bold
-                node.style.weight >= 500 -> R.layout.dotspec_clock_sans_medium
+                weightOf(node) <= 300 -> R.layout.dotspec_clock_sans_light
+                weightOf(node) >= 600 -> R.layout.dotspec_clock_sans_bold
+                weightOf(node) >= 500 -> R.layout.dotspec_clock_sans_medium
                 else -> R.layout.dotspec_clock_sans
             }
         }
@@ -221,7 +293,8 @@ class DotSpecGlanceRenderer(
             setCharSequence(id, "setFormat24Hour", clock.pattern)
             clock.timeZone?.let { setString(id, "setTimeZone", it) }
             setTextColor(id, Colors.argb(node.color, spec.theme).toInt())
-            setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_SP, node.style.sizeSp.toFloat())
+            setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_SP, (node.size ?: node.style.sizeSp).toFloat())
+            if (node.strike) setInt(id, "setPaintFlags", Paint.STRIKE_THRU_TEXT_FLAG or Paint.ANTI_ALIAS_FLAG)
             setInt(id, "setMaxLines", node.maxLines)
             setInt(id, "setGravity", when (node.align) {
                 Align.START -> Gravity.START or Gravity.CENTER_VERTICAL
@@ -245,20 +318,39 @@ class DotSpecGlanceRenderer(
     @Composable
     private fun ProgressView(node: ProgressNode, outer: GlanceModifier) {
         val fraction = resolver.fraction(node.value)
+        val wide = node.fill || node.grow
         when (node.kind) {
-            ProgressKind.BAR -> LinearProgressIndicator(
-                progress = fraction,
-                modifier = outer.height(node.thickness.dp).let { if (node.fill || node.grow) it else it.width(node.size.dp) },
-                color = color(node.color),
-                backgroundColor = color(node.track),
-            )
-            ProgressKind.RING -> Image(
+            ProgressKind.BAR -> if (node.segments > 1) {
+                // Segments are boxes sharing the width, so they stay crisp at any size.
+                val lit = Geometry.litSegments(node.segments, fraction)
+                val gap = ((if (wide) LocalSize.current.width.value else node.size.toFloat()) * Geometry.segmentGap(node.segments))
+                    .coerceAtLeast(1f)
+                Row(outer.height(node.thickness.dp).let { if (wide) it.fillMaxWidth() else it.width(node.size.dp) }) {
+                    for (i in 0 until node.segments) {
+                        if (i > 0) Spacer(GlanceModifier.width(gap.dp))
+                        Box(
+                            GlanceModifier.defaultWeight().fillMaxHeight()
+                                .background(color(if (i < lit) node.color else node.track))
+                                .cornerRadius((node.thickness / 2f).dp),
+                        ) {}
+                    }
+                }
+            } else {
+                LinearProgressIndicator(
+                    progress = fraction,
+                    modifier = outer.height(node.thickness.dp).let { if (wide) it else it.width(node.size.dp) },
+                    color = color(node.color),
+                    backgroundColor = color(node.track),
+                )
+            }
+            ProgressKind.RING, ProgressKind.ARC -> Image(
                 provider = ImageProvider(
                     Bitmaps.ring(
                         fraction, node.size, node.thickness,
-                        Colors.argb(node.color, spec.theme).toInt(),
-                        Colors.argb(node.track, spec.theme).toInt(),
-                        density,
+                        argb(node.color), argb(node.track), density,
+                        start = if (node.kind == ProgressKind.ARC) Geometry.ARC_START else -90f,
+                        sweep = if (node.kind == ProgressKind.ARC) Geometry.ARC_SWEEP else 360f,
+                        segments = node.segments,
                     ),
                 ),
                 contentDescription = "${(fraction * 100).toInt()}%",
@@ -292,9 +384,90 @@ class DotSpecGlanceRenderer(
         }
     }
 
+    // ---- v2 leaves -------------------------------------------------------------------------
+
+    @Composable
+    private fun ChartView(node: ChartNode, outer: GlanceModifier) {
+        // Without a width the chart fills its row; draw it at the widget's width and let it scale.
+        val width = node.width ?: (LocalSize.current.width.value.toInt() - 24).coerceAtLeast(16)
+        val bmp = Bitmaps.chart(node, width, argb(node.color), argb(node.dim), node.track?.let { argb(it) }, density)
+        Image(
+            provider = ImageProvider(bmp),
+            contentDescription = null,
+            modifier = outer.let { m -> node.width?.let { m.width(it.dp) } ?: m.fillMaxWidth() }.height(node.height.dp),
+            contentScale = ContentScale.FillBounds,
+        )
+    }
+
+    @Composable
+    private fun GridView(node: GridNode, outer: GlanceModifier) {
+        val (w, h) = Geometry.gridSize(node)
+        val bmp = Bitmaps.grid(node, Geometry.gridLevels(node, resolver), argb(node.color), argb(node.track), density)
+        Image(ImageProvider(bmp), contentDescription = null, modifier = outer.width(w.dp).height(h.dp))
+    }
+
+    @Composable
+    private fun DotMatrixView(node: DotMatrixNode, outer: GlanceModifier) {
+        val text = resolver.text(node.value)
+        val bmp = Bitmaps.dotMatrix(node, text, argb(node.color), node.off?.let { argb(it) }, density)
+        Image(
+            ImageProvider(bmp),
+            contentDescription = text,
+            modifier = outer.width((bmp.width / density).dp).height((bmp.height / density).dp),
+        )
+    }
+
+    @Composable
+    private fun ClockView(node: ClockNode, outer: GlanceModifier) {
+        val face = node.face?.let { argb(it) }
+        val tick = argb(node.tickColor)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val zone = (node.zone?.let { spec.data[it] } as? ClockSource)?.tz
+            val views = RemoteViews(context.packageName, R.layout.dotspec_analog_clock).apply {
+                val id = R.id.dotspec_analog
+                setIcon(id, "setDial", Icon.createWithBitmap(Bitmaps.clockDial(node, face, tick, density)))
+                setIcon(id, "setHourHand", Icon.createWithBitmap(
+                    Bitmaps.clockHand(node.size, 0f, 0.5f, 0.05f, argb(node.hands), false, density)))
+                setIcon(id, "setMinuteHand", Icon.createWithBitmap(
+                    Bitmaps.clockHand(node.size, 0f, 0.75f, 0.035f, argb(node.accent), true, density)))
+                zone?.let { setString(id, "setTimeZone", it) }
+            }
+            AndroidRemoteViews(remoteViews = views, modifier = outer.size(node.size.dp))
+        } else {
+            val (hour, minute) = resolver.hourMinute(node.zone)
+            val bmp = Bitmaps.clock(node, hour, minute, face, tick, argb(node.hands), argb(node.accent), density)
+            Image(ImageProvider(bmp), contentDescription = null, modifier = outer.size(node.size.dp))
+        }
+    }
+
+    @Composable
+    private fun ImageView(node: ImageNode, outer: GlanceModifier) {
+        val widget = LocalSize.current
+        val wide = node.width == null && (node.fill || node.grow)
+        val tall = node.height == null && (node.fill || node.grow)
+        val w = node.width ?: if (wide) widget.width.value.toInt() else 48
+        val h = node.height ?: if (tall) widget.height.value.toInt() else 48
+        var m = outer
+        m = if (wide) m.fillMaxWidth() else m.width(w.dp)
+        m = if (tall) m.fillMaxHeight() else m.height(h.dp)
+        val radius = if (node.pill) minOf(w, h) / 2f else node.radius.toFloat()
+        if (radius > 0f) m = m.cornerRadius(radius.dp)
+        val src = images[node.src]
+        if (src != null) {
+            val bmp = Bitmaps.image(src, w, h, node.fit, radius, node.blur, node.scrim?.let { argb(it) }, density)
+            Image(ImageProvider(bmp), contentDescription = null, modifier = m, contentScale = ContentScale.Crop)
+        } else {
+            Box(m.background(ColorProvider(Color(Bitmaps.withAlpha(argb(spec.theme.muted), 0.35f))))) {
+                node.scrim?.let { Box(GlanceModifier.fillMaxSize().background(color(it))) {} }
+            }
+        }
+    }
+
     // ---- tokens ----------------------------------------------------------------------------
 
-    private fun color(token: String): ColorProvider = ColorProvider(Color(Colors.argb(token, spec.theme).toInt()))
+    private fun argb(token: String): Int = Colors.argb(token, spec.theme).toInt()
+
+    private fun color(token: String): ColorProvider = ColorProvider(Color(argb(token)))
 
     private fun horizontal(a: Align) = when (a) {
         Align.START -> Alignment.Horizontal.Start
@@ -316,18 +489,26 @@ class DotSpecGlanceRenderer(
         Align.END -> TextAlign.End
     }
 
-    private fun weight(s: TextStyleToken) = when {
-        s.weight >= 600 -> FontWeight.Bold
-        s.weight >= 500 -> FontWeight.Medium
+    /** The text's weight: the v2 weight if set, else its style's. */
+    private fun weightOf(node: TextNode): Int = node.weight?.value ?: node.style.weight
+
+    private fun weight(w: Int) = when {
+        w >= 600 -> FontWeight.Bold
+        w >= 500 -> FontWeight.Medium
         else -> FontWeight.Normal
     }
 
     /** Malayalam, Devanagari and Tamil use the system Noto fonts through the default family. */
-    private fun family(font: FontToken, style: TextStyleToken) = when (font) {
+    private fun family(font: FontToken, weight: Int) = when (font) {
         FontToken.SERIF -> FontFamily.Serif
         FontToken.MONO -> FontFamily.Monospace
         FontToken.CONDENSED -> FontFamily("sans-serif-condensed")
-        FontToken.SANS -> if (style.weight <= 300) FontFamily("sans-serif-light") else FontFamily.SansSerif
+        FontToken.SANS -> when {
+            weight <= 100 -> FontFamily("sans-serif-thin")
+            weight <= 300 -> FontFamily("sans-serif-light")
+            weight >= 900 -> FontFamily("sans-serif-black")
+            else -> FontFamily.SansSerif
+        }
         else -> FontFamily.SansSerif
     }
 }

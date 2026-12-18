@@ -36,7 +36,13 @@ object DotSpecValidator {
         fun err(path: String, code: String, msg: String) { issues += Issue(path, code, msg) }
         fun warn(path: String, code: String, msg: String) { issues += Issue(path, code, msg, Severity.WARNING) }
 
-        if (spec.v != Limits.VERSION) err("$.v", "version", "Only DotSpec v${Limits.VERSION} is supported.")
+        if (spec.v < Limits.V1 || spec.v > Limits.VERSION) {
+            err("$.v", "version", "Unknown DotSpec version ${spec.v}; use 1 or ${Limits.VERSION}.")
+        } else if (spec.v < 2) {
+            Versions.v2Features(spec).forEach { f ->
+                err(f.path, "version", "This uses ${f.what}, which needs DotSpec v2; set \"v\": 2.")
+            }
+        }
 
         // Theme
         val t = spec.theme
@@ -89,7 +95,11 @@ object DotSpecValidator {
             }
         }
         visit(spec.root, "$.root", 1)
-        if (count > Limits.MAX_NODES) err("$.root", "node_count", "Too many nodes ($count); the limit is ${Limits.MAX_NODES}.")
+        val maxNodes = Limits.maxNodes(spec.v)
+        if (count > maxNodes) {
+            val more = if (spec.v < 2 && count <= Limits.MAX_NODES_V2) " DotSpec v2 allows ${Limits.MAX_NODES_V2}." else ""
+            err("$.root", "node_count", "Too many nodes ($count); the limit is $maxNodes.$more")
+        }
         if (maxDepth > Limits.MAX_DEPTH) err("$.root", "depth", "Tree is $maxDepth levels deep; the limit is ${Limits.MAX_DEPTH}.")
 
         return ValidationResult(issues)
@@ -107,6 +117,21 @@ object DotSpecValidator {
             checkRange(issues, "$path.padding", node.padding, 0, Limits.PADDING_MAX)
             checkRange(issues, "$path.radius", node.radius, 0, Limits.RADIUS_MAX)
             color("$path.bg", node.bg)
+            node.padTop?.let { checkRange(issues, "$path.padTop", it, 0, Limits.PADDING_MAX) }
+            node.padBottom?.let { checkRange(issues, "$path.padBottom", it, 0, Limits.PADDING_MAX) }
+            node.padStart?.let { checkRange(issues, "$path.padStart", it, 0, Limits.PADDING_MAX) }
+            node.padEnd?.let { checkRange(issues, "$path.padEnd", it, 0, Limits.PADDING_MAX) }
+            node.gradient?.let { g ->
+                if (g.colors.size < 2 || g.colors.size > Limits.GRADIENT_MAX_COLORS) {
+                    err("$path.gradient.colors", "gradient", "A gradient needs 2 or ${Limits.GRADIENT_MAX_COLORS} colours.")
+                }
+                g.colors.forEachIndexed { i, c -> color("$path.gradient.colors[$i]", c) }
+                checkRange(issues, "$path.gradient.angle", g.angle, 0, 359)
+            }
+            color("$path.border", node.border)
+            checkRange(issues, "$path.borderWidth", node.borderWidth, Limits.BORDER_MIN, Limits.BORDER_MAX)
+            node.width?.let { checkRange(issues, "$path.width", it, Limits.BOX_MIN, Limits.BOX_MAX) }
+            node.height?.let { checkRange(issues, "$path.height", it, Limits.BOX_MIN, Limits.BOX_MAX) }
         }
 
         when (node) {
@@ -118,6 +143,7 @@ object DotSpecValidator {
                 checkText(issues, "$path.value", node.value, Limits.TEXT_MAX_LEN)
                 checkRange(issues, "$path.maxLines", node.maxLines, Limits.MAX_LINES_MIN, Limits.MAX_LINES_MAX)
                 color("$path.color", node.color)
+                node.size?.let { checkRange(issues, "$path.size", it, Limits.TEXT_SIZE_MIN, Limits.TEXT_SIZE_MAX) }
                 checkTemplate(spec, "$path.value", node.value, issues)
             }
             is IconNode -> {
@@ -136,20 +162,8 @@ object DotSpecValidator {
                 checkRange(issues, "$path.thickness", node.thickness, Limits.THICKNESS_MIN, Limits.THICKNESS_MAX)
                 color("$path.color", node.color)
                 color("$path.track", node.track)
-                val literal = node.value.trim().toDoubleOrNull()
-                val binding = Templates.singleBinding(node.value)
-                when {
-                    literal != null -> if (literal < 0.0 || literal > 1.0) err("$path.value", "range", "Progress value must be between 0 and 1.")
-                    binding != null -> {
-                        val def = Bindings.lookup(spec, binding)
-                        if (def == null || def.kind != BindingKind.NUMBER) {
-                            err("$path.value", "binding", "$binding is not a numeric binding. Try {{battery.fraction}}, {{date.year_progress}} or a countdown's progress.")
-                        } else if (binding.field == "progress" && (spec.data[binding.namespace] as? CountdownSource)?.from == null) {
-                            err("$path.value", "binding", "$binding needs a from date on data source \"${binding.namespace}\".")
-                        }
-                    }
-                    else -> err("$path.value", "value", "Use a number from 0 to 1 or one numeric binding.")
-                }
+                checkRange(issues, "$path.segments", node.segments, 0, Limits.SEGMENTS_MAX)
+                checkFraction(spec, "$path.value", node.value, issues)
             }
             is ShapeNode -> {
                 checkRange(issues, "$path.size", node.size, Limits.SHAPE_SIZE_MIN, Limits.SHAPE_SIZE_MAX)
@@ -158,6 +172,88 @@ object DotSpecValidator {
                 checkRange(issues, "$path.radius", node.radius, 0, Limits.RADIUS_MAX)
                 color("$path.color", node.color)
             }
+            is ChartNode -> {
+                if (node.values.size < Limits.CHART_MIN_VALUES || node.values.size > Limits.CHART_MAX_VALUES) {
+                    err("$path.values", "values", "A chart needs ${Limits.CHART_MIN_VALUES} to ${Limits.CHART_MAX_VALUES} values.")
+                }
+                node.values.forEachIndexed { i, v ->
+                    if (!v.isFinite() || v < 0.0 || v > Limits.CHART_VALUE_MAX) err("$path.values[$i]", "range", "Chart values go from 0 to ${Limits.CHART_VALUE_MAX.toLong()}.")
+                }
+                node.max?.let { if (!it.isFinite() || it <= 0.0 || it > Limits.CHART_VALUE_MAX) err("$path.max", "range", "max must be above 0 and at most ${Limits.CHART_VALUE_MAX.toLong()}.") }
+                node.highlight?.let { if (it < 0 || it >= node.values.size) err("$path.highlight", "range", "highlight is an index into values: 0 to ${node.values.size - 1}.") }
+                checkRange(issues, "$path.height", node.height, Limits.CHART_SIZE_MIN, Limits.CHART_SIZE_MAX)
+                node.width?.let { checkRange(issues, "$path.width", it, Limits.CHART_SIZE_MIN, Limits.BOX_MAX) }
+                checkRange(issues, "$path.gap", node.gap, 0, Limits.CHART_GAP_MAX)
+                checkRange(issues, "$path.radius", node.radius, 0, Limits.CHART_RADIUS_MAX)
+                checkRange(issues, "$path.thickness", node.thickness, Limits.LINE_MIN, Limits.LINE_MAX)
+                color("$path.color", node.color)
+                color("$path.dim", node.dim)
+                color("$path.track", node.track)
+            }
+            is GridNode -> {
+                checkRange(issues, "$path.rows", node.rows, 1, Limits.GRID_ROWS_MAX)
+                checkRange(issues, "$path.cols", node.cols, 1, Limits.GRID_COLS_MAX)
+                val cells = node.rows * node.cols
+                if (cells > Limits.GRID_MAX_CELLS) err(path, "cells", "The grid has $cells cells; the limit is ${Limits.GRID_MAX_CELLS}.")
+                if (node.values != null && node.progress != null) err(path, "grid", "Use values or progress, not both.")
+                node.values?.let { vs ->
+                    if (vs.size > cells) err("$path.values", "values", "values has ${vs.size} entries but the grid has $cells cells.")
+                    vs.forEachIndexed { i, v -> if (!v.isFinite() || v < 0.0 || v > 1.0) err("$path.values[$i]", "range", "Grid values go from 0 to 1.") }
+                }
+                node.progress?.let { checkFraction(spec, "$path.progress", it, issues) }
+                checkRange(issues, "$path.cell", node.cell, Limits.CELL_MIN, Limits.CELL_MAX)
+                checkRange(issues, "$path.gap", node.gap, 0, Limits.CELL_GAP_MAX)
+                color("$path.color", node.color)
+                color("$path.track", node.track)
+            }
+            is DotMatrixNode -> {
+                checkText(issues, "$path.value", node.value, Limits.DOTMATRIX_MAX_LEN)
+                checkTemplate(spec, "$path.value", node.value, issues)
+                runCatching { Templates.parse(node.value) }.getOrNull()?.filterIsInstance<Segment.Literal>()?.let { lits ->
+                    val bad = lits.joinToString("") { it.text }.filterNot { DotMatrixFont.supports(it) }.toSet()
+                    if (bad.isNotEmpty()) err("$path.value", "glyph", "The dot-matrix font has no ${bad.joinToString(" ") { "\"$it\"" }}. It has digits, A to Z, space and : . , - + / % ' ! ? # °.")
+                }
+                checkRange(issues, "$path.dot", node.dot, Limits.DOT_MIN, Limits.DOT_MAX)
+                checkRange(issues, "$path.gap", node.gap, 0, Limits.DOT_GAP_MAX)
+                color("$path.color", node.color)
+                color("$path.off", node.off)
+            }
+            is ClockNode -> {
+                checkRange(issues, "$path.size", node.size, Limits.CLOCK_MIN, Limits.CLOCK_MAX)
+                color("$path.face", node.face)
+                color("$path.hands", node.hands)
+                color("$path.accent", node.accent)
+                color("$path.tickColor", node.tickColor)
+                node.zone?.let { z ->
+                    if (spec.data[z] !is ClockSource) err("$path.zone", "zone", "zone must name a clock data source, e.g. {\"dubai\": {\"source\": \"clock\", \"tz\": \"Asia/Dubai\"}}.")
+                }
+            }
+            is ImageNode -> {
+                if (!dataKey.matches(node.src)) err("$path.src", "image_src", "src is a key the app supplies a picture for: lowercase letters, digits and _, up to 16 chars. Links are not allowed.")
+                node.width?.let { checkRange(issues, "$path.width", it, Limits.BOX_MIN, Limits.BOX_MAX) }
+                node.height?.let { checkRange(issues, "$path.height", it, Limits.BOX_MIN, Limits.BOX_MAX) }
+                checkRange(issues, "$path.radius", node.radius, 0, Limits.RADIUS_MAX)
+                checkRange(issues, "$path.blur", node.blur, 0, Limits.BLUR_MAX)
+                color("$path.scrim", node.scrim)
+            }
+        }
+    }
+
+    private fun checkFraction(spec: DotSpec, path: String, value: String, issues: MutableList<Issue>) {
+        fun err(code: String, msg: String) { issues += Issue(path, code, msg) }
+        val literal = value.trim().toDoubleOrNull()
+        val binding = Templates.singleBinding(value)
+        when {
+            literal != null -> if (literal < 0.0 || literal > 1.0) err("range", "Progress value must be between 0 and 1.")
+            binding != null -> {
+                val def = Bindings.lookup(spec, binding)
+                if (def == null || def.kind != BindingKind.NUMBER) {
+                    err("binding", "$binding is not a numeric binding. Try {{battery.fraction}}, {{date.year_progress}} or a countdown's progress.")
+                } else if (binding.field == "progress" && (spec.data[binding.namespace] as? CountdownSource)?.from == null) {
+                    err("binding", "$binding needs a from date on data source \"${binding.namespace}\".")
+                }
+            }
+            else -> err("value", "Use a number from 0 to 1 or one numeric binding.")
         }
     }
 

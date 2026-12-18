@@ -20,6 +20,22 @@ internal object IconResources {
         "calendar" to R.drawable.dotspec_icon_calendar,
         "pin" to R.drawable.dotspec_icon_pin,
         "music" to R.drawable.dotspec_icon_music,
+        "play" to R.drawable.dotspec_icon_play,
+        "pause" to R.drawable.dotspec_icon_pause,
+        "plus" to R.drawable.dotspec_icon_plus,
+        "arrow_up" to R.drawable.dotspec_icon_arrow_up,
+        "arrow_down" to R.drawable.dotspec_icon_arrow_down,
+        "arrow_right" to R.drawable.dotspec_icon_arrow_right,
+        "circle" to R.drawable.dotspec_icon_circle,
+        "check_circle" to R.drawable.dotspec_icon_check_circle,
+        "flame" to R.drawable.dotspec_icon_flame,
+        "mail" to R.drawable.dotspec_icon_mail,
+        "wifi" to R.drawable.dotspec_icon_wifi,
+        "bell" to R.drawable.dotspec_icon_bell,
+        "home" to R.drawable.dotspec_icon_home,
+        "lock" to R.drawable.dotspec_icon_lock,
+        "person" to R.drawable.dotspec_icon_person,
+        "bed" to R.drawable.dotspec_icon_bed,
     )
 
     fun forName(name: String): Int? = ids[name]

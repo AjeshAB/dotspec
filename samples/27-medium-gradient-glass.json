@@ -1,0 +1,34 @@
+{
+  "v": 2,
+  "size": "medium",
+  "theme": { "bg": "#5B4BFF", "fg": "#FFFFFF", "accent": "#FFE066", "muted": "#E0DCFF", "radius": 26 },
+  "root": {
+    "type": "column", "padding": 16, "gap": 6,
+    "gradient": { "colors": ["#5B4BFF", "#D946A8", "#FF8A4C"], "angle": 135 },
+    "children": [
+      { "type": "row", "align": "center", "fill": true, "children": [
+        { "type": "text", "value": "{{date.weekday}}, {{date.day}} {{date.month_short}}", "style": "body", "weight": "semibold", "maxLines": 1 },
+        { "type": "spacer" },
+        { "type": "row", "gap": 4, "align": "center", "pill": true, "bg": "#FFFFFF33", "padStart": 10, "padEnd": 10, "padTop": 4, "padBottom": 4, "children": [
+          { "type": "icon", "name": "{{weather.icon}}", "size": 14 },
+          { "type": "text", "value": "{{weather.temp}}°", "style": "caption", "maxLines": 1 }
+        ]}
+      ]},
+      { "type": "text", "value": "{{time.hm}}", "size": 48, "weight": "thin", "maxLines": 1 },
+      { "type": "row", "gap": 8, "children": [
+        { "type": "row", "gap": 5, "align": "center", "pill": true, "bg": "#FFFFFF26", "border": "#FFFFFF4D", "padStart": 10, "padEnd": 12, "padTop": 5, "padBottom": 5, "children": [
+          { "type": "icon", "name": "bell", "size": 14 },
+          { "type": "text", "value": "3", "style": "caption", "weight": "bold", "maxLines": 1 }
+        ]},
+        { "type": "row", "gap": 5, "align": "center", "pill": true, "bg": "#FFFFFF26", "border": "#FFFFFF4D", "padStart": 10, "padEnd": 12, "padTop": 5, "padBottom": 5, "children": [
+          { "type": "icon", "name": "mail", "size": 14 },
+          { "type": "text", "value": "12", "style": "caption", "weight": "bold", "maxLines": 1 }
+        ]},
+        { "type": "row", "gap": 5, "align": "center", "pill": true, "bg": "#FFFFFF26", "border": "#FFFFFF4D", "padStart": 10, "padEnd": 12, "padTop": 5, "padBottom": 5, "children": [
+          { "type": "icon", "name": "flame", "size": 14, "color": "accent" },
+          { "type": "text", "value": "8", "style": "caption", "weight": "bold", "maxLines": 1 }
+        ]}
+      ]}
+    ]
+  }
+}

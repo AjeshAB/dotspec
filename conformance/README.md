@@ -5,7 +5,7 @@ code agree on what is valid and on what a spec shows.
 
 | File | What each implementation checks |
 | --- | --- |
-| `../samples/*.json` | Every sample parses and validates with no errors. |
+| `../samples/*.json` | Every sample parses and validates with no errors, and its `v` is the lowest version it needs. |
 | `invalid.json` | Each case fails validation with at least one error whose code is `expect`. |
 | `resolve.json` | With the given time, zone and device data, each template resolves to `text` exactly, each progress value to `fraction` within 0.001, and each icon reference to `icon`. |
 

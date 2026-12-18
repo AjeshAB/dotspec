@@ -1,6 +1,7 @@
 package io.github.ajeshab.dotspec.demo
 
 import android.content.Context
+import android.graphics.Bitmap
 import androidx.glance.GlanceId
 import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
@@ -35,6 +36,8 @@ abstract class DemoWidget(private val size: WidgetSize) : DotSpecAppWidget() {
         weather = WeatherSnapshot(tempC = 27, highC = 31, lowC = 24, condition = "Partly cloudy", icon = "cloud", place = "Demo city"),
         quote = QuoteSnapshot(text = "Small steps every day.", author = "DotSpec demo"),
     )
+
+    override suspend fun image(context: Context, key: String): Bitmap = DemoPhoto.bitmap
 
     override fun onClick(context: Context, id: GlanceId): Action = actionRunCallback<NextSample>()
 

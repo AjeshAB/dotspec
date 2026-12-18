@@ -1,0 +1,19 @@
+{
+  "v": 2,
+  "size": "medium",
+  "theme": { "bg": "#1F2937", "fg": "#FFFFFF", "accent": "#FBBF24", "muted": "#D1D5DB", "radius": 24 },
+  "root": {
+    "type": "stack", "align": "bottom_start",
+    "children": [
+      { "type": "image", "src": "photo", "fill": true, "scrim": "#00000059" },
+      { "type": "column", "padding": 16, "gap": 2, "children": [
+        { "type": "row", "gap": 4, "align": "center", "children": [
+          { "type": "icon", "name": "pin", "size": 14, "color": "accent" },
+          { "type": "text", "value": "{{weather.place}}", "style": "caption", "weight": "semibold", "maxLines": 1 }
+        ]},
+        { "type": "text", "value": "{{weather.temp}}°", "size": 40, "weight": "light", "maxLines": 1 },
+        { "type": "text", "value": "{{weather.condition}} · H {{weather.high}}° L {{weather.low}}°", "style": "caption", "color": "muted", "maxLines": 1 }
+      ]}
+    ]
+  }
+}

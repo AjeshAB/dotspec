@@ -1,0 +1,13 @@
+{
+  "v": 2,
+  "size": "small",
+  "theme": { "bg": "#0A0A0A", "fg": "#F2F2F2", "accent": "#FF2D2D", "muted": "#262626", "radius": 28 },
+  "root": {
+    "type": "column", "padding": 12, "gap": 10, "align": "center", "arrange": "center",
+    "children": [
+      { "type": "dotmatrix", "value": "{{date.weekday_short}} {{date.day}}", "dot": 2, "gap": 1, "color": "accent" },
+      { "type": "dotmatrix", "value": "{{time.hm}}", "dot": 4, "gap": 1, "off": "#1A1A1A" },
+      { "type": "progress", "kind": "bar", "value": "{{date.day_progress}}", "segments": 24, "thickness": 4, "size": 120, "color": "fg" }
+    ]
+  }
+}

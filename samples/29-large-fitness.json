@@ -1,0 +1,41 @@
+{
+  "v": 2,
+  "size": "large",
+  "theme": { "bg": "#0B0B0C", "fg": "#FAFAFA", "accent": "#C6F432", "muted": "#2A2A2D", "radius": 28 },
+  "root": {
+    "type": "column", "padding": 14, "gap": 10,
+    "children": [
+      { "type": "row", "gap": 10, "fill": true, "children": [
+        { "type": "column", "grow": true, "gap": 8, "bg": "#18181B", "radius": 20, "padding": 12, "children": [
+          { "type": "text", "value": "Gym streak", "style": "caption", "color": "#A1A1AA", "maxLines": 1 },
+          { "type": "grid", "rows": 4, "cols": 7, "cell": 12, "gap": 4, "shape": "square",
+            "values": [1, 1, 0, 1, 1, 0.5, 0, 1, 1, 1, 0, 1, 1, 0, 0.5, 1, 1, 1, 1, 0, 1, 1, 1, 0.5, 1, 1, 0, 0] },
+          { "type": "text", "value": "21 days", "style": "body", "weight": "bold", "maxLines": 1 }
+        ]},
+        { "type": "column", "grow": true, "gap": 8, "align": "center", "bg": "#18181B", "radius": 20, "padding": 12, "children": [
+          { "type": "text", "value": "Steps", "style": "caption", "color": "#A1A1AA", "maxLines": 1 },
+          { "type": "stack", "align": "center", "children": [
+            { "type": "progress", "kind": "ring", "value": "0.72", "size": 72, "thickness": 8, "segments": 20 },
+            { "type": "text", "value": "7.2k", "style": "body", "weight": "bold", "maxLines": 1 }
+          ]}
+        ]}
+      ]},
+      { "type": "column", "gap": 6, "bg": "#18181B", "radius": 20, "padding": 12, "fill": true, "children": [
+        { "type": "row", "align": "center", "fill": true, "children": [
+          { "type": "icon", "name": "heart", "size": 14, "color": "accent" },
+          { "type": "text", "value": " Heart rate", "style": "caption", "color": "#A1A1AA", "maxLines": 1 },
+          { "type": "spacer" },
+          { "type": "text", "value": "72 bpm", "style": "caption", "weight": "bold", "maxLines": 1 }
+        ]},
+        { "type": "chart", "kind": "bar", "values": [3, 5, 4, 6, 8, 7, 9, 12, 10, 8, 6, 7, 9, 11, 7, 5], "highlight": 13, "height": 48, "gap": 3, "radius": 3 }
+      ]},
+      { "type": "spacer" },
+      { "type": "row", "gap": 6, "align": "center", "children": [
+        { "type": "image", "src": "friend1", "width": 26, "height": 26, "pill": true },
+        { "type": "image", "src": "friend2", "width": 26, "height": 26, "pill": true },
+        { "type": "image", "src": "friend3", "width": 26, "height": 26, "pill": true },
+        { "type": "text", "value": "3 friends worked out today", "style": "caption", "color": "#A1A1AA", "maxLines": 1 }
+      ]}
+    ]
+  }
+}

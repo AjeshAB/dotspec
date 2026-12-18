@@ -1,8 +1,10 @@
-# DotSpec v1
+# DotSpec
 
-This document defines version 1 of the DotSpec format. The Kotlin types in
-`kotlin/dotspec-core` are the reference; the JSON Schema in
-[schema/dotspec.v1.schema.json](schema/dotspec.v1.schema.json) is generated from them, and the
+This document defines versions 1 and 2 of the DotSpec format. Everything up to
+[Version 2](#version-2) is v1, which is frozen; v2 keeps all of it and adds the fields, nodes
+and icons listed in that section. The Kotlin types in `kotlin/dotspec-core` are the reference;
+the JSON Schemas [schema/dotspec.v1.schema.json](schema/dotspec.v1.schema.json) and
+[schema/dotspec.v2.schema.json](schema/dotspec.v2.schema.json) are generated from them, and the
 validators in Kotlin, Swift and Rust all pass the corpus in [conformance/](conformance/).
 
 ## Principles
@@ -18,7 +20,7 @@ validators in Kotlin, Swift and Rust all pass the corpus in [conformance/](confo
 
 | Key | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `v` | integer | 1 | Format version. Must be 1. |
+| `v` | integer | 1 | Format version: 1 or 2. Use the lowest version whose features the spec uses. |
 | `size` | `small`, `medium`, `large` | required | Home-screen grid size: 2x2, 4x2, 4x4. |
 | `theme` | Theme | see below | Colours, font and corner radius. |
 | `data` | object of data sources | `{}` | At most 4. Keys match `^[a-z][a-z0-9_]{0,15}$` and may not reuse a global namespace. |
@@ -77,7 +79,7 @@ Bundled icons: `sun`, `moon`, `cloud`, `rain`, `snow`, `bolt`, `drop`, `battery`
 ### Tree limits
 
 - Depth at most 6 (the root is depth 1).
-- At most 30 nodes in total.
+- At most 30 nodes in total (40 in v2).
 - Text may not contain control characters or anything that looks like a URL or domain name.
 
 ## Bindings
@@ -205,15 +207,78 @@ last part of the zone id (`Dubai`).
 The validator returns issues with a JSON path, a code and a readable message. Error codes:
 `parse`, `version`, `empty`, `depth`, `node_count`, `children`, `data_count`, `data_key`,
 `date`, `date_order`, `timezone`, `binding`, `icon`, `color`, `range`, `value`, `length`,
-`control_chars`, `url`. The one warning code is `contrast`. Implementations must report the
+`control_chars`, `url`, and in v2 `values`, `cells`, `grid`, `gradient`, `glyph`, `zone` and
+`image_src`. The one warning code is `contrast`. Implementations must report the
 same code for each case in `conformance/invalid.json`; messages may differ.
+
+## Version 2
+
+Set `"v": 2` to use anything in this section. A v1 spec that uses a v2 feature fails with code
+`version` at that feature's path, and auto-fix raises `v` to the lowest version the spec needs.
+A spec whose `v` is neither 1 nor 2 fails with `version`.
+
+### Styling
+
+| Where | Key | Notes |
+| --- | --- | --- |
+| Theme | `pill` | `false`. Fully rounded widget, so a small widget becomes a circle. iOS keeps the system widget shape. |
+| Containers | `padTop`, `padBottom`, `padStart`, `padEnd` | 0 to 32. Override `padding` on one side. |
+| Containers | `gradient` | `{"colors": [2 or 3 colours], "angle": 180}`. Drawn instead of `bg`. `angle` 0 to 359 with CSS meaning: 0 runs bottom to top, 90 left to right, 180 top to bottom. |
+| Containers | `border`, `borderWidth` | Border colour, and width 1 to 4 (1). Drawn inside the box. |
+| Containers | `pill` | `false`. Fully rounded ends; a square box becomes a circle. Overrides `radius`. |
+| Containers | `width`, `height` | 1 to 360. Fixed outer size, padding included. |
+| `text` | `weight` | `thin`, `light`, `regular`, `medium`, `semibold`, `bold`, `black`. Overrides the style's weight. |
+| `text` | `size` | 8 to 120. Overrides the style's size. |
+| `text` | `strike` | `false`. Strike-through, for example a done checklist item. |
+| `progress` | `kind: "arc"` | An open ring, a gauge, that starts at 135 degrees and sweeps 270, leaving the gap at the bottom. |
+| `progress` | `segments` | 0 to 60 (0). Above 1 splits a bar, ring or arc into that many pieces. |
+
+New icons: `play`, `pause`, `plus`, `arrow_up`, `arrow_down`, `arrow_right`, `circle`,
+`check_circle`, `flame`, `mail`, `wifi`, `bell`, `home`, `lock`, `person`, `bed`.
+
+### New nodes
+
+| Type | Fields (default) |
+| --- | --- |
+| `chart` | `values` (required, 2 to 32 numbers from 0 to 1000000), `kind` `bar`, `line` or `area` (`bar`), `max` (largest value), `color` (`accent`), `dim` (`muted`), `track` (none), `highlight` index (none), `height` (64, range 16 to 240), `width` (fills the width, range 16 to 360), `gap` (3, max 12), `radius` bar corners (2, max 16), `thickness` line width (2, range 1 to 8). |
+| `grid` | `rows` (1 to 16) and `cols` (1 to 32), required, at most 400 cells. Exactly one of `values` (a level from 0 to 1 per cell, row by row; missing cells are 0) or `progress` (a number or numeric binding; fills that fraction of cells from the first). `cell` (6, range 2 to 32), `gap` (3, max 12), `shape` `dot` or `square` (`dot`), `color` (`accent`), `track` (`muted`). |
+| `dotmatrix` | `value` (required, up to 48 characters, bindings allowed) drawn as a 5x7 dot-matrix display. `dot` diameter (3, range 1 to 12), `gap` (1, max 6), `shape` (`dot`), `color` (`fg`), `off` colour of unlit dots (none). Characters: digits, A to Z (lowercase draws as uppercase), space and `: . , ' ! - + / % ? #` and the degree sign. Any other literal character fails with `glyph`. |
+| `clock` | A live analog clock. `size` (96, range 32 to 240), `face` colour (none), `hands` hour hand (`fg`), `accent` minute hand and centre dot (`accent`), `ticks` `none`, `hours` or `minutes` (`hours`), `tickColor` (`muted`), `zone` the key of a `clock` data source for another time zone (device zone). A zone that names no clock source fails with `zone`. |
+| `image` | `src` (required) is a key the host app maps to a picture, never a URL; anything else fails with `image_src`. `width` and `height` (1 to 360; 48 each when neither is set and the node doesn't grow or fill), `fit` `cover` or `contain` (`cover`), `radius` (0), `pill` (`false`), `scrim` colour laid over the picture (none), `blur` (0, max 24). Until the host supplies the picture, renderers draw a box in `muted` at 35% opacity. |
+
+### Drawing rules
+
+All renderers share these rules (the code is in `Geometry.kt`, `Geometry` in `V2.swift`), so a
+v2 spec looks the same everywhere.
+
+- **Segments.** The gap between segments is `min(0.02, 0.3 / segments)` of the whole length.
+  A value lights `round(fraction * segments)` segments.
+- **Charts.** The scale runs from 0 to `max`, or to the largest value. Bars share the width
+  equally after the gaps. With `highlight`, that bar or point uses `color` and the other bars
+  `dim`; without it every bar uses `color`. `track` fills each bar's full-height slot. Lines
+  are inset by half their thickness; `area` fills below the line with `color` at 25% opacity,
+  and a highlighted point is a dot twice the line thickness in radius.
+- **Grids.** A cell at level 0 is drawn in `track`; any other level uses `color` at opacity
+  `0.3 + 0.7 * level`. Squares have corners of a quarter of the cell.
+- **Clocks.** With `s` the size: ticks start `0.06 s` in from the edge; hour ticks are
+  `0.08 s` long and `0.025 s` wide, minute ticks `0.04 s` and `0.012 s`. The hour hand is half
+  the radius long and `0.05 s` wide; the minute hand three quarters of the radius and `0.035 s`
+  wide; the centre dot has radius `0.04 s`.
+- **Images.** Blur is a soft approximation, not an exact radius. Pictures never come from the
+  spec itself.
+
+Platform notes: Android widgets (Glance) draw charts, grids, dot-matrix text, gradients and
+images as bitmaps at refresh time, so dot-matrix text with a time binding changes only when the
+widget updates; analog clocks tick by themselves on Android 12 and later. Glance has three
+text weights (normal, medium, bold). Corner clipping needs Android 12, except for gradients and
+images, whose corners are drawn into the bitmap.
 
 ## Versioning
 
-- `v` is the format version. This document is v1.
+- `v` is the format version. This document covers v1 and v2.
 - Parsers are strict, so a field an older parser doesn't know makes the spec invalid there.
-  For that reason v1 is frozen: new fields, node types, bindings, icons or fonts go into a new
-  version.
+  For that reason v1 is frozen, and v2 is frozen once released: new fields, node types,
+  bindings, icons or fonts go into a new version.
 - A renderer must reject a spec whose `v` it doesn't support, and libraries keep supporting
   every earlier version.
 - Fixes that only make validators agree with this document, or with each other, are not format
