@@ -268,8 +268,10 @@ v2 spec looks the same everywhere.
   spec itself.
 
 Platform notes: Android widgets (Glance) draw charts, grids, dot-matrix text, gradients and
-images as bitmaps at refresh time, so dot-matrix text with a time binding changes only when the
-widget updates; analog clocks tick by themselves on Android 12 and later. Glance has three
+images as bitmaps at refresh time. Dot-matrix text with a clock binding is drawn instead as a
+live clock in Doto, a dot-matrix font, so it ticks every minute but shows no unlit dots and its
+glyphs differ slightly from the 5x7 font above. Analog clocks tick by themselves on Android 12
+and later. Glance has three
 text weights (normal, medium, bold). Corner clipping needs Android 12, except for gradients and
 images, whose corners are drawn into the bitmap.
 

@@ -24,3 +24,5 @@ First public version.
   - Renderer hooks for pictures: `images` on `DotSpecPreview` and `DotSpecView`, and
     `DotSpecAppWidget.image(context, key)` on Android.
   - 11 new samples and 17 new conformance cases.
+  - Android widgets draw dot-matrix text with a clock binding as a live clock in the Doto
+    font, so it ticks every minute instead of waiting for the next widget update.

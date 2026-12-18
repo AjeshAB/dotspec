@@ -56,6 +56,7 @@ import io.github.ajeshab.dotspec.Colors
 import io.github.ajeshab.dotspec.ColumnNode
 import io.github.ajeshab.dotspec.ContainerNode
 import io.github.ajeshab.dotspec.DeviceSnapshot
+import io.github.ajeshab.dotspec.DotMatrixFont
 import io.github.ajeshab.dotspec.DotMatrixNode
 import io.github.ajeshab.dotspec.DotSpec
 import io.github.ajeshab.dotspec.FontToken
@@ -85,8 +86,9 @@ import io.github.ajeshab.dotspec.insets
  * - Text with a clock binding is a real TextClock (via AndroidRemoteViews), so the time
  *   ticks every minute without spending the widget's refresh budget.
  * - Rings, arcs and dots are bitmaps; bars are LinearProgressIndicator, segmented bars a Row.
- * - v2 charts, grids, dot-matrix text, gradients and images are bitmaps drawn at refresh time,
- *   so dot-matrix text with a time binding changes only when the widget updates.
+ * - v2 charts, grids, dot-matrix text, gradients and images are bitmaps drawn at refresh time.
+ *   Dot-matrix text with a clock binding is the exception: it is a TextClock in Doto, a
+ *   dot-matrix font, so it ticks every minute like clock text (unlit dots are not drawn).
  * - Analog clocks are a real AnalogClock on Android 12+ and tick by themselves; older
  *   launchers get a picture of the clock at refresh time.
  * - Borders are a box in the border colour around the content.
@@ -408,6 +410,11 @@ class DotSpecGlanceRenderer(
 
     @Composable
     private fun DotMatrixView(node: DotMatrixNode, outer: GlanceModifier) {
+        val clock = ClockText.of(node.value, spec, resolver)
+        if (clock != null) {
+            AndroidRemoteViews(remoteViews = dotMatrixClockViews(node, clock), modifier = outer)
+            return
+        }
         val text = resolver.text(node.value)
         val bmp = Bitmaps.dotMatrix(node, text, argb(node.color), node.off?.let { argb(it) }, density)
         Image(
@@ -416,6 +423,21 @@ class DotSpecGlanceRenderer(
             modifier = outer.width((bmp.width / density).dp).height((bmp.height / density).dp),
         )
     }
+
+    /**
+     * A ticking dot-matrix clock. The text size makes Doto's digits as tall as the drawn
+     * 7-row glyphs: 7 dots and 6 gaps, and Doto's digits are 0.7 of the text size.
+     */
+    private fun dotMatrixClockViews(node: DotMatrixNode, clock: ClockText): RemoteViews =
+        RemoteViews(context.packageName, R.layout.dotspec_clock_dot).apply {
+            val id = R.id.dotspec_clock
+            setCharSequence(id, "setFormat12Hour", clock.pattern)
+            setCharSequence(id, "setFormat24Hour", clock.pattern)
+            clock.timeZone?.let { setString(id, "setTimeZone", it) }
+            setTextColor(id, argb(node.color))
+            val glyphDp = DotMatrixFont.ROWS * node.dot + (DotMatrixFont.ROWS - 1) * node.gap
+            setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_DIP, glyphDp / DOTO_DIGIT_HEIGHT)
+        }
 
     @Composable
     private fun ClockView(node: ClockNode, outer: GlanceModifier) {
@@ -512,3 +534,6 @@ class DotSpecGlanceRenderer(
         else -> FontFamily.SansSerif
     }
 }
+
+/** Height of Doto's digits as a share of its text size (measured from the font). */
+private const val DOTO_DIGIT_HEIGHT = 0.7f

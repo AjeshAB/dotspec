@@ -2,3 +2,7 @@ DotSpec
 Copyright 2026 Ajesh AB
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The Android Glance renderer bundles the Doto font (android/dotspec-glance/src/main/res/font/
+dotspec_doto.ttf), Copyright 2024 The Doto Project Authors, licensed under the SIL Open Font
+License 1.1 (see android/dotspec-glance/OFL-Doto.txt).
