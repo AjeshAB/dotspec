@@ -11,3 +11,16 @@ First public version.
 - Swift package `DotSpecKit`: validator, auto-fix (on the JSON), resolver, SwiftUI `DotSpecView` and WidgetKit helpers.
 - Rust crate `dotspec`: parser, validator and auto-fix.
 - Shared conformance corpus, 20 sample widgets and demo apps for Android and iOS.
+- DotSpec v2, with its own generated schema, in every library:
+  - Nodes `chart` (bar, line, area), `grid` (dots or squares from values or progress),
+    `dotmatrix` (5x7 dot-matrix text), `clock` (live analog clock, optional zone) and `image`
+    (a picture the host app supplies by key).
+  - Progress `kind: "arc"` and `segments`.
+  - Containers: `gradient`, `border` and `borderWidth`, `pill`, `width` and `height`, and
+    `padTop`, `padBottom`, `padStart`, `padEnd`. Theme `pill`.
+  - Text `weight`, `size` and `strike`.
+  - 16 more icons, and up to 40 nodes.
+  - Validators report `version` when a v1 spec uses a v2 feature, and auto-fix raises `v`.
+  - Renderer hooks for pictures: `images` on `DotSpecPreview` and `DotSpecView`, and
+    `DotSpecAppWidget.image(context, key)` on Android.
+  - 11 new samples and 25 new conformance cases.

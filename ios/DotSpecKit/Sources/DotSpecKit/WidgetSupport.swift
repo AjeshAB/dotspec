@@ -36,17 +36,24 @@ public struct DotSpecWidgetView: View {
     let spec: DotSpec?
     let device: DeviceSnapshot
     let emptyMessage: String
+    let images: (String) -> Image?
     @Environment(\.widgetFamily) private var family
 
-    public init(spec: DotSpec?, device: DeviceSnapshot, emptyMessage: String = "Choose a design") {
+    /// `images` supplies the picture for each image node's src key (load it in your timeline
+    /// provider); nil shows a muted placeholder.
+    public init(
+        spec: DotSpec?, device: DeviceSnapshot, emptyMessage: String = "Choose a design",
+        images: @escaping (String) -> Image? = { _ in nil }
+    ) {
         self.spec = spec
         self.device = device
         self.emptyMessage = emptyMessage
+        self.images = images
     }
 
     public var body: some View {
         if let spec, spec.size == WidgetSize(family) {
-            DotSpecView(spec: spec, device: device)
+            DotSpecView(spec: spec, device: device, images: images)
                 .containerBackground(for: .widget) { Color(dot: spec.theme.bg, spec.theme) }
         } else {
             VStack(spacing: 6) {

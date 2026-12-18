@@ -23,9 +23,13 @@ generate with a model, and every platform renders the same file the same way.
 }
 ```
 
-The format is defined in [SPEC.md](SPEC.md) and in the generated JSON Schema,
-[schema/dotspec.v1.schema.json](schema/dotspec.v1.schema.json). There are 20 sample widgets in
-[samples/](samples/).
+The format is defined in [SPEC.md](SPEC.md) and in the generated JSON Schemas,
+[schema/dotspec.v1.schema.json](schema/dotspec.v1.schema.json) and
+[schema/dotspec.v2.schema.json](schema/dotspec.v2.schema.json). Version 2 adds bar, line and
+area charts, arc gauges and segmented progress, dot grids and heatmaps, dot-matrix text, live
+analog clocks, pictures supplied by your app, gradients, borders, pill shapes, per-side
+padding, fixed box sizes, and text weight, size and strike-through. There are 31 sample widgets
+in [samples/](samples/), 11 of them v2.
 
 ## What is in this repo
 
@@ -73,6 +77,9 @@ class MyWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 ```
 
+For v2 `image` nodes, override `image(context, key)` to return a `Bitmap` for each `src` key,
+for example a photo the user picked. DotSpec never loads pictures from the network.
+
 Declare the receiver and an `appwidget-provider` in your manifest as for any Glance widget
 (see `android/demo`). Clock text ticks on its own; call `MyWidget().updateAll(context)` when
 anything else should change.
@@ -109,7 +116,9 @@ StaticConfiguration(kind: "MyWidget", provider: Provider()) { entry in
 .contentMarginsDisabled()
 ```
 
-Inside your app, `DotSpecView(spec:device:)` draws a spec in any SwiftUI view.
+Inside your app, `DotSpecView(spec:device:)` draws a spec in any SwiftUI view. Both views take
+an `images` closure that maps an image node's `src` key to a SwiftUI `Image`; in Compose,
+`DotSpecPreview` takes `images` returning an `ImageBitmap`.
 
 ### Server (Rust)
 
@@ -158,7 +167,7 @@ input bytes unchanged when there is nothing to fix.
 
 ```sh
 ./gradlew :dotspec-core:jvmTest        # validator, resolver, samples and conformance
-./gradlew :dotspec-core:generateJsonSchema   # rewrites schema/dotspec.v1.schema.json
+./gradlew :dotspec-core:generateJsonSchema   # rewrites the schemas in schema/
 ./gradlew :dotspec-compose:desktopTest # renders every sample to PNG under build/goldens
 (cd rust && cargo test)                # Rust validator on the same corpus
 swift test                             # Swift validator, auto-fix and resolver (macOS)
