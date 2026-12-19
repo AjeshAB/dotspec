@@ -88,8 +88,39 @@ fn visit(node: &Node, path: &str, out: &mut Vec<Feature>) {
     }
 }
 
+/// Every v3 feature the spec uses, in tree order (game rules, html nodes, tap actions).
+pub fn v3_features(spec: &DotSpec) -> Vec<Feature> {
+    fn visit(node: &Node, path: &str, out: &mut Vec<Feature>) {
+        if let Node::Game(g) = node {
+            if g.rules.is_some() {
+                out.push(Feature { path: format!("{path}.rules"), what: "game rules".into() });
+            }
+        }
+        if matches!(node, Node::Html(_)) {
+            out.push(Feature { path: path.to_string(), what: "html nodes".into() });
+        }
+        if let Some(c) = node.container() {
+            if c.tap.is_some() {
+                out.push(Feature { path: format!("{path}.tap"), what: "tap actions".into() });
+            }
+            for (i, child) in c.children.iter().enumerate() {
+                visit(child, &format!("{path}.children[{i}]"), out);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    if spec.tap.is_some() {
+        out.push(Feature { path: "$.tap".into(), what: "tap actions".into() });
+    }
+    visit(&spec.root, "$.root", &mut out);
+    out
+}
+
 /// The lowest version that can describe this spec.
 pub fn required(spec: &DotSpec) -> i32 {
+    if !v3_features(spec).is_empty() {
+        return 3;
+    }
     if !v2_features(spec).is_empty() {
         return 2;
     }

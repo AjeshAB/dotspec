@@ -30,3 +30,17 @@ First public version.
     (SwiftUI, for `Button(intent:)`).
   - Android widgets draw dot-matrix text with a clock binding as a live clock in the Doto
     font, so it ticks every minute instead of waiting for the next widget update.
+- DotSpec v3, with its own generated schema (`schema/dotspec.v3.schema.json`), in Kotlin,
+  Swift and Rust. v1 and v2 specs keep working.
+  - Game `rules`: up to 8 things, a player (steer or step, tail, fixed body, fire, falling and
+    jumping), spawns, hits with actions, lives, goals, and value rules (`when`) that change
+    speed, spawn rates or end the game when the score, tick, lives or length reach a value.
+    One deterministic engine per platform (`GameEngine.kt`, `GameEngine.swift`), checked by
+    replays in `conformance/games.json`.
+  - `tap` actions on the widget and on containers: `open`, `sheet` (title, text, up to 6
+    rows), `app` (Android package, iOS URL scheme) and `none`.
+  - Node `html`: html, css and js run in an offline, sandboxed web view in the host app, with
+    `dotspec.tap` as the only bridge. Home screens show a snapshot or the label.
+  - `DotSpecEdits` / `dotspec::edit`: set, add and remove operations by path, validated.
+  - `Support.of`: per-platform support report for badges and filters.
+  - 6 new samples, 27 new conformance cases and 4 game replays.

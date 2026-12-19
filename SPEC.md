@@ -1,10 +1,12 @@
 # DotSpec
 
-This document defines versions 1 and 2 of the DotSpec format. Everything up to
+This document defines versions 1, 2 and 3 of the DotSpec format. Everything up to
 [Version 2](#version-2) is v1, which is frozen; v2 keeps all of it and adds the fields, nodes
-and icons listed in that section. The Kotlin types in `kotlin/dotspec-core` are the reference;
-the JSON Schemas [schema/dotspec.v1.schema.json](schema/dotspec.v1.schema.json) and
-[schema/dotspec.v2.schema.json](schema/dotspec.v2.schema.json) are generated from them, and the
+and icons listed in that section, and [Version 3](#version-3) adds game rules, tap actions and
+html pages on top of v2. The Kotlin types in `kotlin/dotspec-core` are the reference; the JSON
+Schemas [schema/dotspec.v1.schema.json](schema/dotspec.v1.schema.json),
+[schema/dotspec.v2.schema.json](schema/dotspec.v2.schema.json) and
+[schema/dotspec.v3.schema.json](schema/dotspec.v3.schema.json) are generated from them, and the
 validators in Kotlin, Swift and Rust all pass the corpus in [conformance/](conformance/).
 
 ## Principles
@@ -208,14 +210,14 @@ The validator returns issues with a JSON path, a code and a readable message. Er
 `parse`, `version`, `empty`, `depth`, `node_count`, `children`, `data_count`, `data_key`,
 `date`, `date_order`, `timezone`, `binding`, `icon`, `color`, `range`, `value`, `length`,
 `control_chars`, `url`, and in v2 `values`, `cells`, `grid`, `gradient`, `glyph`, `zone` and
-`image_src`. The one warning code is `contrast`. Implementations must report the
+`image_src`, `games`, and in v3 `game`, `thing`, `rules`, `tap`, `html` and `edit`. The one warning code is `contrast`. Implementations must report the
 same code for each case in `conformance/invalid.json`; messages may differ.
 
 ## Version 2
 
 Set `"v": 2` to use anything in this section. A v1 spec that uses a v2 feature fails with code
 `version` at that feature's path, and auto-fix raises `v` to the lowest version the spec needs.
-A spec whose `v` is neither 1 nor 2 fails with `version`.
+A spec whose `v` is not 1, 2 or 3 fails with `version`.
 
 ### Styling
 
@@ -299,9 +301,132 @@ and later. Glance has three
 text weights (normal, medium, bold). Corner clipping needs Android 12, except for gradients and
 images, whose corners are drawn into the bitmap.
 
+## Version 3
+
+Set `"v": 3` to use anything in this section. A v1 or v2 spec that uses a v3 feature fails
+with code `version` at that feature's path, and auto-fix raises `v`. v1 and v2 specs keep
+working unchanged.
+
+v3 adds three things: games described as data (`rules` on a `game` node), tap actions, and an
+`html` node that runs a small offline web page inside the host app. Schema:
+`schema/dotspec.v3.schema.json`.
+
+### Game rules
+
+A `game` node takes either `kind` (the built-in snake or shooter) or `rules`, never both
+(code `game`). Rules describe a whole game:
+
+```json
+{ "type": "game", "cols": 16, "rows": 10, "speed": 5,
+  "rules": {
+    "things": [
+      { "id": "head", "color": "accent" },
+      { "id": "body", "color": "accent", "opacity": 0.6 },
+      { "id": "food", "color": "fg" }
+    ],
+    "player": { "thing": "head", "tail": { "thing": "body", "length": 2 }, "edge": "wrap" },
+    "spawn": [ { "thing": "food", "keep": 1 } ],
+    "hits": [
+      { "a": "head", "b": "food", "do": ["remove_b", "score", "grow"] },
+      { "a": "head", "b": "body", "do": ["lose"] }
+    ],
+    "when": [ { "value": "score", "at": 10, "speed": 7 } ]
+  } }
+```
+
+| Key | Fields (default) |
+| --- | --- |
+| `things` | 1 to 8. `id` (required; lowercase letters, digits and `_`, not `top`, `bottom`, `left` or `right`), `color` (`accent`), `shape` `dot` or `square` (the node's), `opacity` 0.1 to 1 (1), `move` `{"dx": -1..1, "dy": -1..1, "every": 1..10}` (none), `edge` what a moving thing does at the board's edge: `remove`, `wrap`, `bounce` or `stop` (`remove`). |
+| `player` | `thing` (required), `x` and `y` start cell (the middle; negative counts from the right or bottom), `control` `steer` (keeps moving, buttons turn it) or `step` (moves only when a button is pressed) (`steer`), `dir` `up`, `down`, `left`, `right` (`right`), `every` ticks per move (1, max 10), `axis` `both`, `x` or `y` (`both`), `edge` `wrap`, `stop` or `lose` (`stop`), `reverse` may turn straight back (`false`), `tail` `{"thing", "length": 0..32}` (a snake's body), `body` `{"thing", "cells": [[dx, dy], ...]}` (up to 8 fixed cells around the head, offsets -2 to 2), `fire` `{"thing", "max": 1..8}` (fires that thing from the head; it needs a `move`), `fall` ticks per one-row fall, 0 for none (0, max 10), `jump` rows an up press moves with `step` control (1, max 4). |
+| `spawn` | Up to 8. `thing` (required), `at` `random`, `top`, `bottom`, `left`, `right`, `cells` or `area` (`random`), `start` how many at the start (0; for `cells` and `area`, all of them), `every` ticks between new ones, 0 for none (0, max 100), `keep` tops up to this many (0, max 16), `max` on the board at once (120), `cells` `[[x, y], ...]` for `at: cells` (up to 64), `area` `{"x", "y", "w", "h"}` for `at: area`. |
+| `hits` | Up to 16. `a` a thing, `b` a thing or an edge (`top`, `bottom`, `left`, `right`), `do` 1 to 6 actions, `points` for `score` (1, max 100). Actions: `remove_a`, `remove_b`, `score`, `grow` (the tail, by one), `life` (lose one), `lose`, `win`, `bounce_a`, `bounce_b`, `reset` (the player back to its start). The player's own parts can't be removed or bounced. |
+| `when` | Value rules, up to 8. Each fires once per game when `value` (`score`, `tick`, `lives` or `length`) reaches `at` (0 to 9999; for `lives`, drops to it). It can `do` actions (no `_a` or `_b` ones), set `speed` (1 to 10), or change a spawn's rate with `spawn` (its index) and `every` together. "When the score reaches 10, go faster" is `{"value": "score", "at": 10, "speed": 7}`. |
+| ending | `lives` (1, max 9), `goal` score that wins, 0 for none (0, max 999), `clear` a thing whose last one leaves the board wins, `scoreEvery` a point every N ticks (0), `faster` +1 speed every N points (0). Filling the board with the player also wins. |
+
+One tick, in order: the player moves (or falls), every thing with a `move` moves and meets the
+edges, spawns place new things, hits apply in the order listed, spawns with `keep` top up,
+`scoreEvery` adds its point, value rules fire, then the game checks for a win. A button press
+turns the player (`steer`), moves it at once (`step`) or fires, then hits, value rules and the
+win check run. Two things that swap cells in one tick count as meeting. The engines are
+`GameEngine.kt`, `GameEngine.swift` and the Rust crate's checks; `conformance/games.json`
+replays the same moves on each and compares the board, score and random-number state.
+
+Buttons come from the rules: arrows for the player's `axis`, plus fire in the middle when the
+player has `fire`. Errors use codes `thing` (unknown or bad ids), `rules` (rules that can't
+work, like `grow` without a tail), `range` and `color`.
+
+### Tap actions
+
+`tap` on the widget, or on a `column`, `row` or `stack`, says what a tap does. A tapped
+container wins over the widget's own action.
+
+| `do` | Fields | What happens |
+| --- | --- | --- |
+| `open` (default) | none | Opens the widget in the host app. |
+| `sheet` | `title` (up to 40), `text` (up to 120), `rows` up to 6 `{"label", "value"}` (up to 40 each). Bindings allowed. At least one of them. | The host app shows a small sheet with these details. |
+| `app` | `android` a package id like `com.spotify.music`, `ios` a URL scheme like `spotify`, or both; optional `title`. | Opens that app. Never a web address: schemes like `http`, `file`, `tel`, `sms` and `mailto` fail. |
+| `none` | none | Taps do nothing. |
+
+Errors use code `tap`. Small iPhone widgets have one tap target, so only the widget's own
+action works there. An `app` action with no target for a platform does nothing on it.
+
+```json
+"tap": { "do": "sheet", "title": "Trip to {{trip.label}}", "rows": [ { "label": "Days", "value": "{{trip.days}}" } ] }
+```
+
+### HTML pages
+
+An `html` node is a small page: `html` (required, up to 16000 characters), `css` (up to 8000),
+`js` (up to 16000), `height` (1 to 360; 120 when it neither grows nor fills), `label` (up to
+40, shown when no picture is available), `grow`, `fill`. At most one per spec.
+
+- It runs only inside the host app, in a web view with JavaScript on and everything else off:
+  no network, no storage, no files, no other pages. `HtmlPage.document` builds the page with a
+  strict Content Security Policy and the theme as CSS variables (`--bg`, `--fg`, `--accent`,
+  `--muted`).
+- The page talks to the app only through `dotspec.tap(action)`, which asks for a tap action
+  from the table above. Hosts pass what they receive to `HtmlPage.readTap`, which checks it by
+  the same rules as a spec's taps.
+- Home-screen widgets can't run web pages on Android or iOS. They show the picture the host app
+  saved under the image key `html` (a snapshot of the page), or the `label`.
+- The validator rejects pages that could reach out (code `html`): tags like `<script>`,
+  `<iframe>`, `<form>`, `<link>` and `<meta>` (scripts go in `js`), links (`http:`, `//`),
+  network and storage APIs, other windows and `eval`.
+
+### Edits
+
+`DotSpecEdits` (Kotlin, Swift) and `dotspec::edit` (Rust) change a spec with small, checked
+operations, so a builder or a model can change one value without resending the whole spec.
+Paths are the validator's paths. The result is parsed and validated; errors in the edit itself
+use code `edit`. At most 64 operations at once.
+
+```json
+{ "ops": [
+  { "op": "set", "path": "$.root.children[1].rules.lives", "value": 3 },
+  { "op": "add", "path": "$.root.children[1].rules.when", "value": { "value": "score", "at": 10, "speed": 7 } },
+  { "op": "remove", "path": "$.tap" }
+] }
+```
+
+`set` replaces or adds a value. `add` appends to a list, or inserts before an index
+(`...hits[0]`). `remove` deletes a key or a list item.
+
+### Platform support
+
+`Support.of(spec)` (Kotlin, Swift) and `dotspec::Support::of` (Rust) report, per platform,
+whether everything in a spec works there (`full`), how it runs in the app and on the home
+screen (`live`, `turns` for games that move one step per tap, `snapshot` for html pages), and
+short notes. Host apps use it for badges and filters.
+
+| | In the app | On the home screen |
+| --- | --- | --- |
+| Rule games | Real time | One step per tap (iOS 17 or later; Android) |
+| Tap actions | All | All; small iPhone widgets use the widget's own action only |
+| HTML pages | Live, offline web view | Snapshot picture or label |
+
 ## Versioning
 
-- `v` is the format version. This document covers v1 and v2.
+- `v` is the format version. This document covers v1, v2 and v3.
 - Parsers are strict, so a field an older parser doesn't know makes the spec invalid there.
   For that reason v1 is frozen, and v2 is frozen once released: new fields, node types,
   bindings, icons or fonts go into a new version.

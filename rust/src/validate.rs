@@ -9,7 +9,9 @@ use serde::Serialize;
 use std::sync::LazyLock;
 
 pub mod limits {
-    pub const VERSION: i32 = 2;
+    pub const VERSION: i32 = 3;
+    pub const V2: i32 = 2;
+    pub const V3: i32 = 3;
     pub const V1: i32 = 1;
     pub const MAX_DEPTH: usize = 6;
     pub const MAX_NODES: usize = 30;
@@ -62,6 +64,35 @@ pub mod limits {
     pub const GAME_ROWS: (i32, i32) = (5, 16);
     pub const GAME_SPEED: (i32, i32) = (1, 10);
     pub const MAX_GAMES: usize = 1;
+    pub const HTML_MAX: usize = 16_000;
+    pub const CSS_MAX: usize = 8_000;
+    pub const JS_MAX: usize = 16_000;
+    pub const MAX_HTML: usize = 1;
+    pub const GAME_MAX_THINGS: usize = 8;
+    pub const GAME_MAX_SPAWNS: usize = 8;
+    pub const GAME_MAX_HITS: usize = 16;
+    pub const GAME_ACTIONS_MAX: usize = 6;
+    pub const GAME_EVERY_MAX: i32 = 10;
+    pub const GAME_JUMP_MAX: i32 = 4;
+    pub const GAME_TAIL_MAX: i32 = 32;
+    pub const GAME_BODY_MAX: usize = 8;
+    pub const GAME_BODY_REACH: i32 = 2;
+    pub const GAME_FIRE_MAX: i32 = 8;
+    pub const GAME_SPAWN_START_MAX: i32 = 64;
+    pub const GAME_SPAWN_EVERY_MAX: i32 = 100;
+    pub const GAME_KEEP_MAX: i32 = 16;
+    pub const GAME_SPAWN_CELLS_MAX: usize = 64;
+    pub const GAME_POINTS_MAX: i32 = 100;
+    pub const GAME_LIVES_MAX: i32 = 9;
+    pub const GAME_GOAL_MAX: i32 = 999;
+    pub const GAME_MAX_ENTITIES: i32 = 120;
+    pub const GAME_MAX_WHEN: usize = 8;
+    pub const GAME_WHEN_AT_MAX: i32 = 9999;
+    pub const GAME_OPACITY_MIN: f64 = 0.1;
+    pub const GAME_EDGES: [&str; 4] = ["top", "bottom", "left", "right"];
+    pub const SHEET_TITLE_MAX: usize = 40;
+    pub const SHEET_LABEL_MAX: usize = 40;
+    pub const SHEET_MAX_ROWS: usize = 6;
 }
 use limits::*;
 
@@ -98,6 +129,9 @@ impl Report {
     pub fn is_valid(&self) -> bool {
         self.errors().next().is_none()
     }
+    pub(crate) fn error(&mut self, path: impl Into<String>, code: &'static str, message: impl Into<String>) {
+        self.err(path, code, message)
+    }
     fn err(&mut self, path: impl Into<String>, code: &'static str, message: impl Into<String>) {
         self.issues.push(Issue { path: path.into(), code, message: message.into(), severity: Severity::Error });
     }
@@ -107,9 +141,9 @@ impl Report {
 }
 
 static HEX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$").unwrap());
-static COLOR_REF: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$").unwrap());
+pub(crate) static COLOR_REF: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|bg|fg|accent|muted)$").unwrap());
 static ISO_DATE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$").unwrap());
-static DATA_KEY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-z][a-z0-9_]{0,15}$").unwrap());
+pub(crate) static DATA_KEY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-z][a-z0-9_]{0,15}$").unwrap());
 static URL_LIKE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)(://|www\.|\b[a-z0-9-]+\.(com|net|org|in|io|app|xyz|me|co|ly|link|gg|tv)\b)").unwrap());
 static CONTROL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]").unwrap());
@@ -152,17 +186,24 @@ pub fn parse_date(s: &str) -> Option<NaiveDate> {
 }
 
 /// Length as Kotlin and Swift count it (UTF-16 code units).
-fn len16(s: &str) -> usize {
+pub(crate) fn len16(s: &str) -> usize {
     s.encode_utf16().count()
 }
 
 pub fn validate(spec: &DotSpec) -> Report {
     let mut r = Report::default();
     if spec.v < V1 || spec.v > VERSION {
-        r.err("$.v", "version", format!("Unknown DotSpec version {}; use 1 or {VERSION}.", spec.v));
-    } else if spec.v < 2 {
-        for f in crate::versions::v2_features(spec) {
-            r.err(f.path, "version", format!("This uses {}, which needs DotSpec v2; set \"v\": 2.", f.what));
+        r.err("$.v", "version", format!("Unknown DotSpec version {}; use 1, 2 or {VERSION}.", spec.v));
+    } else {
+        if spec.v < 2 {
+            for f in crate::versions::v2_features(spec) {
+                r.err(f.path, "version", format!("This uses {}, which needs DotSpec v2; set \"v\": 2.", f.what));
+            }
+        }
+        if spec.v < 3 {
+            for f in crate::versions::v3_features(spec) {
+                r.err(f.path, "version", format!("This uses {}, which needs DotSpec v3; set \"v\": 3.", f.what));
+            }
         }
     }
 
@@ -224,6 +265,10 @@ pub fn validate(spec: &DotSpec) -> Report {
         }
     }
 
+    if let Some(t) = &spec.tap {
+        check_tap(spec, t, "$.tap", &mut r);
+    }
+
     let mut count = 0usize;
     let mut max_depth = 0usize;
     visit(spec, &spec.root, "$.root".to_string(), 1, &mut count, &mut max_depth, &mut r);
@@ -235,6 +280,15 @@ pub fn validate(spec: &DotSpec) -> Report {
     let games = count_games(&spec.root);
     if games > MAX_GAMES {
         r.err("$.root", "games", format!("A widget can have only one game node (found {games})."));
+    }
+    let mut pages = 0usize;
+    spec.root.walk(1, &mut |n, _| {
+        if matches!(n, Node::Html(_)) {
+            pages += 1
+        }
+    });
+    if pages > MAX_HTML {
+        r.err("$.root", "html", format!("A widget can have only one html node (found {pages})."));
     }
     if max_depth > MAX_DEPTH {
         r.err("$.root", "depth", format!("Tree is {max_depth} levels deep; the limit is {MAX_DEPTH}."));
@@ -258,7 +312,7 @@ fn count_games(node: &Node) -> usize {
     own + node.container().map_or(0, |c| c.children.iter().map(count_games).sum())
 }
 
-fn color(r: &mut Report, p: String, v: Option<&str>) {
+pub(crate) fn color(r: &mut Report, p: String, v: Option<&str>) {
     if let Some(v) = v {
         if !COLOR_REF.is_match(v) {
             r.err(p, "color", "Use a theme token (bg, fg, accent, muted) or hex like #FF4D2E.");
@@ -298,6 +352,9 @@ fn check_node(spec: &DotSpec, node: &Node, path: &str, r: &mut Report) {
         }
         if let Some(h) = c.height {
             range(r, &format!("{path}.height"), h, BOX.0, BOX.1);
+        }
+        if let Some(t) = c.tap {
+            check_tap(spec, t, &format!("{path}.tap"), r);
         }
     }
     match node {
@@ -463,7 +520,16 @@ fn check_node(spec: &DotSpec, node: &Node, path: &str, r: &mut Report) {
             color(r, format!("{path}.color"), Some(&n.color));
             color(r, format!("{path}.target"), Some(&n.target));
             color(r, format!("{path}.track"), Some(&n.track));
+            match (&n.kind, &n.rules) {
+                (None, None) => r.err(path, "game", "A game needs kind (snake or shooter) or rules (v3)."),
+                (Some(_), Some(_)) => r.err(path, "game", "Use kind or rules, not both."),
+                _ => {}
+            }
+            if let Some(rules) = &n.rules {
+                crate::games::check(rules, n.cols, n.rows, &format!("{path}.rules"), r);
+            }
         }
+        Node::Html(n) => crate::html::check(n, path, r),
         Node::Image(n) => {
             if !DATA_KEY.is_match(&n.src) {
                 r.err(
@@ -481,6 +547,74 @@ fn check_node(spec: &DotSpec, node: &Node, path: &str, r: &mut Report) {
             range(r, &format!("{path}.radius"), n.radius, 0, RADIUS_MAX);
             range(r, &format!("{path}.blur"), n.blur, 0, BLUR_MAX);
             color(r, format!("{path}.scrim"), n.scrim.as_deref());
+        }
+    }
+}
+
+/// URL schemes a tap may never open: web pages, files, scripts, calls and messages.
+pub const BLOCKED_SCHEMES: [&str; 16] = [
+    "http", "https", "file", "ftp", "javascript", "data", "about", "blob", "content", "intent", "tel", "telprompt", "sms", "mailto",
+    "facetime", "facetime-audio",
+];
+static ANDROID_PACKAGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$").unwrap());
+static IOS_SCHEME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-zA-Z][a-zA-Z0-9+.-]{0,31}$").unwrap());
+
+/// v3 tap actions. Same checks and order as checkTap in DotSpecValidator.kt; code "tap".
+pub(crate) fn check_tap(spec: &DotSpec, t: &TapAction, path: &str, r: &mut Report) {
+    let sheet_fields = t.text.is_some() || !t.rows.is_empty();
+    let app_fields = t.android.is_some() || t.ios.is_some();
+    match t.kind {
+        TapKind::Sheet => {
+            if t.title.is_none() && t.text.is_none() && t.rows.is_empty() {
+                r.err(path, "tap", "A sheet needs a title, text or rows.");
+            }
+            if app_fields {
+                r.err(path, "tap", "android and ios are only for do app.");
+            }
+        }
+        TapKind::App => {
+            if !app_fields {
+                r.err(path, "tap", "do app needs an android package, an ios URL scheme, or both.");
+            }
+            if sheet_fields {
+                r.err(path, "tap", "text and rows are only for do sheet.");
+            }
+        }
+        TapKind::Open | TapKind::None => {
+            if t.title.is_some() || sheet_fields || app_fields {
+                let k = if t.kind == TapKind::Open { "open" } else { "none" };
+                r.err(path, "tap", format!("do {k} takes no other fields."));
+            }
+        }
+    }
+    if let Some(s) = &t.title {
+        text(r, &format!("{path}.title"), s, SHEET_TITLE_MAX);
+        template(spec, &format!("{path}.title"), s, r);
+    }
+    if let Some(s) = &t.text {
+        text(r, &format!("{path}.text"), s, TEXT_MAX_LEN);
+        template(spec, &format!("{path}.text"), s, r);
+    }
+    if t.rows.len() > SHEET_MAX_ROWS {
+        r.err(format!("{path}.rows"), "tap", format!("At most {SHEET_MAX_ROWS} rows."));
+    }
+    for (i, row) in t.rows.iter().enumerate() {
+        for (field, v) in [("label", &row.label), ("value", &row.value)] {
+            let p = format!("{path}.rows[{i}].{field}");
+            text(r, &p, v, SHEET_LABEL_MAX);
+            template(spec, &p, v, r);
+        }
+    }
+    if let Some(a) = &t.android {
+        if !ANDROID_PACKAGE.is_match(a) || len16(a) > 100 {
+            r.err(format!("{path}.android"), "tap", "Use an Android package id like com.spotify.music.");
+        }
+    }
+    if let Some(i) = &t.ios {
+        if !IOS_SCHEME.is_match(i) {
+            r.err(format!("{path}.ios"), "tap", "Use an iOS URL scheme name like spotify, without :// or a path.");
+        } else if BLOCKED_SCHEMES.contains(&i.to_lowercase().as_str()) {
+            r.err(format!("{path}.ios"), "tap", "Taps open apps, not web pages, files, calls or messages.");
         }
     }
 }
@@ -526,7 +660,7 @@ fn kotlin_double(s: &str) -> Option<f64> {
     s.parse::<f64>().ok()
 }
 
-fn template(spec: &DotSpec, path: &str, value: &str, r: &mut Report) {
+pub(crate) fn template(spec: &DotSpec, path: &str, value: &str, r: &mut Report) {
     let segments = match bindings::parse(value) {
         Ok(s) => s,
         Err(e) => {
@@ -561,7 +695,7 @@ fn hint(spec: &DotSpec, b: &bindings::Binding) -> String {
     }
 }
 
-fn text(r: &mut Report, path: &str, s: &str, max: usize) {
+pub(crate) fn text(r: &mut Report, path: &str, s: &str, max: usize) {
     let n = len16(s);
     if n > max {
         r.err(path, "length", format!("Text is {n} characters; the limit is {max}."));
@@ -574,7 +708,7 @@ fn text(r: &mut Report, path: &str, s: &str, max: usize) {
     }
 }
 
-fn range(r: &mut Report, path: &str, v: i32, min: i32, max: i32) {
+pub(crate) fn range(r: &mut Report, path: &str, v: i32, min: i32, max: i32) {
     if v < min || v > max {
         r.err(path, "range", format!("Must be between {min} and {max} (got {v})."));
     }

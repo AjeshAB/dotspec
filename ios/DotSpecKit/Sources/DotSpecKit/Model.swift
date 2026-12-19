@@ -6,8 +6,10 @@ import Foundation
 
 public enum Limits {
     /// The newest version this package reads. v1 specs stay valid.
-    public static let version = 2
+    public static let version = 3
     public static let v1 = 1
+    public static let v2 = 2
+    public static let v3 = 3
     public static let maxDepth = 6
     public static let maxNodes = 30
     public static let maxNodesV2 = 40
@@ -53,6 +55,38 @@ public enum Limits {
     public static let gameRows = 5...16
     public static let gameSpeed = 1...10
     public static let maxGames = 1
+    // v3
+    public static let htmlMax = 16_000
+    public static let cssMax = 8_000
+    public static let jsMax = 16_000
+    public static let maxHtml = 1
+    public static let gameMaxThings = 8
+    public static let gameMaxSpawns = 8
+    public static let gameMaxHits = 16
+    public static let gameActionsMax = 6
+    public static let gameEveryMax = 10
+    public static let gameJumpMax = 4
+    public static let gameTailMax = 32
+    public static let gameBodyMax = 8
+    public static let gameBodyReach = 2
+    public static let gameFireMax = 8
+    public static let gameSpawnStartMax = 64
+    public static let gameSpawnEveryMax = 100
+    public static let gameKeepMax = 16
+    public static let gameSpawnCellsMax = 64
+    public static let gamePointsMax = 100
+    public static let gameLivesMax = 9
+    public static let gameGoalMax = 999
+    public static let gameMaxEntities = 120
+    public static let gameMaxWhen = 8
+    public static let gameWhenAtMax = 9999
+    public static let gameOpacityMin = 0.1
+    public static let gameEdges = ["top", "bottom", "left", "right"]
+    public static let sheetTitleMax = 40
+    public static let sheetLabelMax = 40
+    public static let sheetMaxRows = 6
+    public static let androidPackage = "^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$"
+    public static let iosScheme = "^[a-zA-Z][a-zA-Z0-9+.-]{0,31}$"
     /// Height of a game's score and button row.
     public static let gameControlsHeight = 28
 }
@@ -64,8 +98,10 @@ public struct DotSpec: Decodable, Sendable {
     /// Data sources. Order is not guaranteed (JSONDecoder does not keep key order).
     public var data: [(key: String, source: DataSource)]
     public var root: Node
+    /// v3: what a tap on the widget does, where no tapped container says otherwise.
+    public var tap: TapAction?
 
-    enum CodingKeys: String, CodingKey, CaseIterable { case v, size, theme, data, root }
+    enum CodingKeys: String, CodingKey, CaseIterable { case v, size, theme, data, root, tap }
 
     public init(from decoder: Decoder) throws {
         try checkKeys(decoder, CodingKeys.self)
@@ -80,6 +116,7 @@ public struct DotSpec: Decodable, Sendable {
             data = []
         }
         root = try c.decode(Node.self, forKey: .root)
+        tap = try c.decodeIfPresent(TapAction.self, forKey: .tap)
     }
 
     public func source(_ key: String) -> DataSource? { data.first { $0.key == key }?.source }
@@ -246,6 +283,7 @@ public indirect enum Node: Decodable, Sendable {
     case clock(ClockNode)
     case game(GameNode)
     case image(ImageNode)
+    case html(HtmlNode)
 
     enum Tag: String, CodingKey { case type }
     public init(from decoder: Decoder) throws {
@@ -265,6 +303,7 @@ public indirect enum Node: Decodable, Sendable {
         case "clock": self = .clock(try ClockNode(from: decoder))
         case "game": self = .game(try GameNode(from: decoder))
         case "image": self = .image(try ImageNode(from: decoder))
+        case "html": self = .html(try HtmlNode(from: decoder))
         default: throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Unknown node type \"\(type)\""))
         }
     }
@@ -287,6 +326,7 @@ public indirect enum Node: Decodable, Sendable {
         case .clock(let n): n.grow
         case .game(let n): n.grow
         case .image(let n): n.grow
+        case .html(let n): n.grow
         }
     }
 
@@ -304,6 +344,7 @@ public indirect enum Node: Decodable, Sendable {
         case .clock(let n): n.fill
         case .game(let n): n.fill
         case .image(let n): n.fill
+        case .html(let n): n.fill
         }
     }
 
@@ -340,6 +381,8 @@ public struct Container: Sendable {
     public var pill = false
     public var width: Int?
     public var height: Int?
+    /// v3: what a tap on this container does.
+    public var tap: TapAction?
 
     /// Per-side padding: a side's own value, else padding.
     public var insets: (top: Int, end: Int, bottom: Int, start: Int) {
@@ -348,11 +391,11 @@ public struct Container: Sendable {
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case type, children, padding, gap, align, arrange, bg, radius, grow, fill
-        case padTop, padBottom, padStart, padEnd, gradient, border, borderWidth, pill, width, height
+        case padTop, padBottom, padStart, padEnd, gradient, border, borderWidth, pill, width, height, tap
     }
     enum StackKeys: String, CodingKey, CaseIterable {
         case type, children, padding, align, bg, radius, grow, fill
-        case padTop, padBottom, padStart, padEnd, gradient, border, borderWidth, pill, width, height
+        case padTop, padBottom, padStart, padEnd, gradient, border, borderWidth, pill, width, height, tap
     }
 
     init(from decoder: Decoder, kind: Kind) throws {
@@ -375,6 +418,7 @@ public struct Container: Sendable {
         pill = try c.decodeIfPresent(Bool.self, forKey: .pill) ?? false
         width = try c.decodeIfPresent(Int.self, forKey: .width)
         height = try c.decodeIfPresent(Int.self, forKey: .height)
+        tap = try c.decodeIfPresent(TapAction.self, forKey: .tap)
         switch kind {
         case .stack:
             align = .center
@@ -618,9 +662,11 @@ public struct ClockNode: Decodable, Sendable {
     }
 }
 
-/// v2: a small game on a dot board, snake or a space shooter. See Games.swift.
+/// v2: a small game on a dot board: a built-in kind (snake or shooter), or in v3 a whole game
+/// described by rules. See Games.swift and GameEngine.swift.
 public struct GameNode: Decodable, Sendable {
-    public var kind: GameKind
+    public var kind: GameKind?
+    public var rules: GameRules?
     public var cols = 12
     public var rows = 8
     public var cell = 6
@@ -633,11 +679,12 @@ public struct GameNode: Decodable, Sendable {
     public var controls = true
     public var grow = false
     public var fill = false
-    enum CodingKeys: String, CodingKey, CaseIterable { case type, kind, cols, rows, cell, gap, shape, color, target, track, speed, controls, grow, fill }
+    enum CodingKeys: String, CodingKey, CaseIterable { case type, kind, rules, cols, rows, cell, gap, shape, color, target, track, speed, controls, grow, fill }
     public init(from decoder: Decoder) throws {
         try checkKeys(decoder, CodingKeys.self)
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        kind = try c.decode(GameKind.self, forKey: .kind)
+        kind = try c.decodeIfPresent(GameKind.self, forKey: .kind)
+        rules = try c.decodeIfPresent(GameRules.self, forKey: .rules)
         cols = try c.decodeIfPresent(Int.self, forKey: .cols) ?? 12
         rows = try c.decodeIfPresent(Int.self, forKey: .rows) ?? 8
         cell = try c.decodeIfPresent(Int.self, forKey: .cell) ?? 6

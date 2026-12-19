@@ -17,7 +17,8 @@ data class GameCell(val x: Int, val y: Int)
  */
 @Serializable
 data class GameState(
-    val kind: GameKind,
+    /** The built-in game, or null for a v3 game played from rules. */
+    val kind: GameKind? = null,
     val cols: Int,
     val rows: Int,
     /** Random-number state; the same seed always plays out the same way. */
@@ -37,7 +38,38 @@ data class GameState(
     val ship: Int = 0,
     val enemies: List<GameCell> = emptyList(),
     val shots: List<GameCell> = emptyList(),
+    // v3 rules games. snake holds the player: its head, then its tail.
+    /** True when the game ended in a win. */
+    val won: Boolean = false,
+    /** Things on the board, in the order they appeared. */
+    val ents: List<GameEnt> = emptyList(),
+    /** Tail cells still to grow. */
+    val grow: Int = 0,
+    /** Which rules this state was started from (see [Games.matches]). */
+    val sig: String? = null,
+    /** Value rules that have fired, one bit each. */
+    val fired: Int = 0,
+    /** Speed set by a value rule; 0 means the node's speed. */
+    val speed: Int = 0,
+    /** Spawn intervals changed by value rules, one per spawn; -1 keeps the rules' own. */
+    val rates: List<Int> = emptyList(),
 )
+
+/** v3: one thing on the board. t is its index in the rules' things. */
+@Serializable
+data class GameEnt(
+    val t: Int,
+    val x: Int,
+    val y: Int,
+    val dx: Int = 0,
+    val dy: Int = 0,
+    /** Where it was before its last move, to catch two things passing each other. */
+    val px: Int = x,
+    val py: Int = y,
+)
+
+/** How one palette entry of a game is drawn. */
+data class GameSprite(val color: String, val shape: CellShape, val opacity: Double = 1.0)
 
 /** What is drawn in one cell. */
 object GameCellKind {
@@ -73,8 +105,10 @@ object Games {
     }
 
     /** A new game for [node]. */
-    fun start(node: GameNode, seed: Long = 1L, best: Int = 0): GameState =
-        start(node.kind, node.cols, node.rows, seed, best)
+    fun start(node: GameNode, seed: Long = 1L, best: Int = 0): GameState {
+        node.rules?.let { return GameEngine.start(it, node.cols, node.rows, seed, best) }
+        return start(node.kind ?: GameKind.SNAKE, node.cols, node.rows, seed, best)
+    }
 
     fun start(kind: GameKind, cols: Int, rows: Int, seed: Long = 1L, best: Int = 0): GameState {
         val base = GameState(kind = kind, cols = cols, rows = rows, seed = seed, best = best)
@@ -91,10 +125,67 @@ object Games {
     }
 
     /** True when [state] belongs to [node] (same game and board), so a host can keep using it. */
-    fun matches(state: GameState, node: GameNode): Boolean =
-        state.kind == node.kind && state.cols == node.cols && state.rows == node.rows
+    fun matches(state: GameState, node: GameNode): Boolean {
+        if (state.cols != node.cols || state.rows != node.rows) return false
+        val rules = node.rules ?: return state.kind == (node.kind ?: GameKind.SNAKE)
+        return state.kind == null && state.sig == GameEngine.sig(rules) && state.ents.all { it.t in rules.things.indices }
+    }
 
-    /** The buttons a game shows, in order. */
+    /** The buttons [node] shows, in order. */
+    fun moves(node: GameNode): List<GameMove> = node.rules?.let { GameEngine.moves(it) } ?: moves(node.kind ?: GameKind.SNAKE)
+
+    /** One turn of [node]'s game: the move, then one tick. A finished game starts again. */
+    fun step(state: GameState, node: GameNode, move: GameMove): GameState {
+        val rules = node.rules ?: return step(state, move)
+        return if (state.over) GameEngine.restart(state, rules) else GameEngine.tick(GameEngine.steer(state, rules, move), rules)
+    }
+
+    /** A button press on [node]'s game without letting time pass. A finished game starts again. */
+    fun steer(state: GameState, node: GameNode, move: GameMove): GameState {
+        val rules = node.rules ?: return steer(state, move)
+        return GameEngine.steer(state, rules, move)
+    }
+
+    /** Lets one unit of time pass in [node]'s game. */
+    fun tick(state: GameState, node: GameNode): GameState {
+        val rules = node.rules ?: return tick(state)
+        return GameEngine.tick(state, rules)
+    }
+
+    /** How each palette entry of [node] is drawn; [paint] gives every cell's entry (1-based, 0 is empty). */
+    fun palette(node: GameNode): List<GameSprite> {
+        val rules = node.rules ?: return listOf(
+            GameSprite(node.color, node.shape, 0.6), // BODY
+            GameSprite(node.color, node.shape), // HEAD
+            GameSprite(node.target, node.shape), // TARGET
+            GameSprite(node.color, node.shape), // SHOT
+        )
+        return rules.things.map { GameSprite(it.color, it.shape ?: node.shape, it.opacity.coerceIn(Limits.GAME_OPACITY_MIN, 1.0)) }
+    }
+
+    /** The palette entry drawn in each cell, row by row: 0 is empty, n is palette(node)[n - 1]. */
+    fun paint(state: GameState, node: GameNode): IntArray = if (node.rules != null) GameEngine.cells(state, node.rules) else cells(state)
+
+    /** The short line under [node]'s board. */
+    fun status(state: GameState, node: GameNode): String {
+        val rules = node.rules ?: return status(state)
+        return when {
+            state.over && state.won -> "WIN ${state.score}"
+            state.over -> "OVER ${state.score}"
+            rules.lives > 1 -> "${state.score} ${"+".repeat(state.lives.coerceIn(0, Limits.GAME_LIVES_MAX))}"
+            else -> "${state.score}"
+        }
+    }
+
+    /** Milliseconds between ticks of [node]'s game in apps, counting value rules and faster. */
+    fun tickMillis(state: GameState, node: GameNode): Long {
+        val rules = node.rules ?: return tickMillis(node.speed)
+        val base = if (state.speed > 0) state.speed else node.speed
+        val bonus = if (rules.faster > 0) state.score / rules.faster else 0
+        return tickMillis((base + bonus).coerceIn(Limits.GAME_SPEED_MIN, Limits.GAME_SPEED_MAX))
+    }
+
+    /** The buttons a built-in game shows, in order. */
     fun moves(kind: GameKind): List<GameMove> = when (kind) {
         GameKind.SNAKE -> listOf(GameMove.LEFT, GameMove.UP, GameMove.DOWN, GameMove.RIGHT)
         GameKind.SHOOTER -> listOf(GameMove.LEFT, GameMove.FIRE, GameMove.RIGHT)
@@ -118,11 +209,15 @@ object Games {
     fun tickMillis(speed: Int): Long = (560 - speed.coerceIn(1, 10) * 45).toLong()
 
     /** One turn: the move, then one tick. A finished game starts again on any move. */
-    fun step(state: GameState, move: GameMove): GameState =
-        if (state.over) restart(state) else tick(steer(state, move))
+    fun step(state: GameState, move: GameMove): GameState = when {
+        state.kind == null -> state
+        state.over -> restart(state)
+        else -> tick(steer(state, move))
+    }
 
     /** Applies a button press without letting time pass. A finished game starts again. */
     fun steer(state: GameState, move: GameMove): GameState {
+        if (state.kind == null) return state
         if (state.over) return restart(state)
         return when (state.kind) {
             GameKind.SNAKE -> when (move) {
@@ -139,15 +234,17 @@ object Games {
                 }
                 else -> state
             }
+            null -> state
         }
     }
 
     /** Lets one unit of time pass. */
     fun tick(state: GameState): GameState {
-        if (state.over) return state
+        if (state.over || state.kind == null) return state
         return when (state.kind) {
             GameKind.SNAKE -> tickSnake(state)
             GameKind.SHOOTER -> tickShooter(state)
+            null -> state
         }
     }
 
@@ -163,6 +260,7 @@ object Games {
                 state.snake.drop(1).forEach { put(it, GameCellKind.BODY) }
                 state.snake.firstOrNull()?.let { put(it, GameCellKind.HEAD) }
             }
+            null -> Unit
             GameKind.SHOOTER -> {
                 state.enemies.forEach { put(it, GameCellKind.TARGET) }
                 state.shots.forEach { put(it, GameCellKind.SHOT) }
@@ -190,7 +288,7 @@ object Games {
     // ---- rules ------------------------------------------------------------------------------
 
     private fun restart(state: GameState): GameState =
-        start(state.kind, state.cols, state.rows, next(state.seed), maxOf(state.best, state.score))
+        start(state.kind ?: GameKind.SNAKE, state.cols, state.rows, next(state.seed), maxOf(state.best, state.score))
 
     private fun tickSnake(s: GameState): GameState {
         val dir = s.next

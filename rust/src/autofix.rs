@@ -186,6 +186,12 @@ fn fix_node(fixes: &mut Vec<String>, node: &mut Node, p: &str) {
             clamp(fixes, &format!("{p}.gap"), &mut n.gap, 0, CELL_GAP_MAX);
             clamp(fixes, &format!("{p}.speed"), &mut n.speed, GAME_SPEED.0, GAME_SPEED.1);
         }
+        Node::Html(n) => {
+            clamp_opt(fixes, &format!("{p}.height"), &mut n.height, BOX.0, BOX.1);
+            if let Some(l) = &mut n.label {
+                truncate(fixes, &format!("{p}.label"), l, LABEL_MAX_LEN);
+            }
+        }
         Node::Image(n) => {
             clamp_opt(fixes, &format!("{p}.width"), &mut n.width, BOX.0, BOX.1);
             clamp_opt(fixes, &format!("{p}.height"), &mut n.height, BOX.0, BOX.1);

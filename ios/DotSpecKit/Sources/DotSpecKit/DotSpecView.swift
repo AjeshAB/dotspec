@@ -19,6 +19,11 @@ import SwiftUI
 /// to steer the snake, tap the board or the fire button to shoot. In a widget, pass
 /// `gameButton` to wrap each button's label, for example in `Button(intent:)`, so a tap
 /// steps the saved game (iOS 17 and later).
+///
+/// Tap actions (v3): an app passes `onTap` to hear which action a tap chose (the widget's own,
+/// or a container's); a widget passes `tapURL` so each container with a tap becomes a `Link`
+/// to a URL the host app handles. Html nodes (v3) show `html` when the host gives one (an
+/// offline WKWebView, see `HtmlPage`), else the snapshot `images("html")`, else their label.
 public struct DotSpecView: View {
     let spec: DotSpec
     let resolver: BindingResolver
@@ -27,6 +32,9 @@ public struct DotSpecView: View {
     let interactive: Bool
     let game: GameState?
     let gameButton: ((GameMove, AnyView) -> AnyView)?
+    let onTap: ((TapAction) -> Void)?
+    let tapURL: ((TapAction) -> URL?)?
+    let html: ((HtmlNode) -> AnyView)?
 
     public init(
         spec: DotSpec,
@@ -35,7 +43,10 @@ public struct DotSpecView: View {
         images: @escaping (String) -> Image? = { _ in nil },
         interactive: Bool = false,
         game: GameState? = nil,
-        gameButton: ((GameMove, AnyView) -> AnyView)? = nil
+        gameButton: ((GameMove, AnyView) -> AnyView)? = nil,
+        onTap: ((TapAction) -> Void)? = nil,
+        tapURL: ((TapAction) -> URL?)? = nil,
+        html: ((HtmlNode) -> AnyView)? = nil
     ) {
         self.spec = spec
         self.resolver = BindingResolver(spec: spec, device: device)
@@ -44,17 +55,35 @@ public struct DotSpecView: View {
         self.interactive = interactive
         self.game = game
         self.gameButton = gameButton
+        self.onTap = onTap
+        self.tapURL = tapURL
+        self.html = html
     }
 
     public var body: some View {
         let ctx = RenderContext(spec: spec, resolver: resolver, images: images,
-                                interactive: interactive, game: game, gameButton: gameButton)
+                                interactive: interactive, game: game, gameButton: gameButton,
+                                onTap: onTap, tapURL: tapURL, html: html)
         let content = NodeView(node: spec.root, ctx: ctx)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .modifier(WidgetTap(tap: spec.tap, onTap: onTap))
         if drawsBackground {
             content
                 .background(Color(dot: spec.theme.bg, spec.theme))
                 .clipShape(BoxShape(pill: spec.theme.pill, radius: CGFloat(spec.theme.radius)))
+        } else {
+            content
+        }
+    }
+}
+
+/// The widget's own tap action, heard by an app that passes onTap.
+private struct WidgetTap: ViewModifier {
+    let tap: TapAction?
+    let onTap: ((TapAction) -> Void)?
+    func body(content: Content) -> some View {
+        if let tap, tap.kind != .none, let onTap {
+            content.contentShape(Rectangle()).onTapGesture { onTap(tap) }
         } else {
             content
         }
@@ -95,6 +124,9 @@ struct RenderContext {
     var interactive = false
     var game: GameState?
     var gameButton: ((GameMove, AnyView) -> AnyView)?
+    var onTap: ((TapAction) -> Void)?
+    var tapURL: ((TapAction) -> URL?)?
+    var html: ((HtmlNode) -> AnyView)?
     func color(_ token: String) -> Color { Color(dot: token, spec.theme) }
 }
 
@@ -130,6 +162,7 @@ struct NodeView: View {
                 GameBoardView(node: g, ctx: ctx, state: ctx.game.flatMap { Games.matches($0, g) ? $0 : nil } ?? Games.start(g))
             }
         case .image(let i): ImageNodeView(node: i, ctx: ctx)
+        case .html(let h): HtmlNodeView(node: h, ctx: ctx)
         }
     }
 }
@@ -143,6 +176,16 @@ struct ContainerView: View {
     let expandHeight: Bool
 
     var body: some View {
+        if let tap = container.tap, tap.kind != .none, let url = ctx.tapURL?(tap) {
+            Link(destination: url) { box }
+        } else if let tap = container.tap, tap.kind != .none, let onTap = ctx.onTap {
+            box.contentShape(Rectangle()).onTapGesture { onTap(tap) }
+        } else {
+            box
+        }
+    }
+
+    private var box: some View {
         laidOut
             // When the container is bigger than its children, `align` places them on the cross
             // axis and `arrange` on the main axis, as Arrangement.spacedBy(gap, arrange) does.
@@ -566,6 +609,38 @@ struct ImageNodeView: View {
                height: node.height.map { CGFloat($0) } ?? (tall ? nil : 48))
         .frame(maxWidth: wide ? .infinity : nil, maxHeight: tall ? .infinity : nil)
         .clipShape(shape)
+    }
+}
+
+/// An html node: the host's live page, its snapshot, or its label on a muted box.
+struct HtmlNodeView: View {
+    let node: HtmlNode
+    let ctx: RenderContext
+
+    var body: some View {
+        let tall = node.height == nil && (node.fill || node.grow)
+        Group {
+            if let page = ctx.html?(node) {
+                page
+            } else if let image = ctx.images("html") {
+                image.resizable().aspectRatio(contentMode: .fill)
+            } else {
+                ZStack {
+                    ctx.color(ctx.spec.theme.muted).opacity(0.25)
+                    if let label = node.label {
+                        Text(label)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(ctx.color(ctx.spec.theme.fg))
+                            .lineLimit(2)
+                            .padding(6)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: node.height.map { CGFloat($0) } ?? (tall ? nil : 120))
+        .frame(maxHeight: tall ? .infinity : nil)
+        .clipped()
     }
 }
 

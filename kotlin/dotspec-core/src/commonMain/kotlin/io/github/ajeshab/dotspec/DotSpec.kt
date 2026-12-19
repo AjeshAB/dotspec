@@ -13,7 +13,7 @@ import kotlinx.serialization.json.JsonClassDiscriminator
 @Doc("A home-screen widget. Data only: a layout tree, a theme and whitelisted data sources.")
 data class DotSpec(
     @Range(Limits.V1, Limits.VERSION)
-    @Doc("DotSpec schema version: 1 or 2. Version 2 adds charts, grids, dot-matrix text, analog clocks, images, gradients, borders and more icons.")
+    @Doc("DotSpec schema version: 1, 2 or 3. Version 2 adds charts, grids, dot-matrix text, analog clocks, images, gradients, borders, games and more icons. Version 3 adds games described as rules.")
     val v: Int = Limits.V1,
     @Doc("Widget size on the home screen: small 2x2, medium 4x2, large 4x4.")
     val size: WidgetSize,
@@ -22,6 +22,38 @@ data class DotSpec(
     @Doc("Named data sources. Keys are lowercase ids used in bindings, e.g. {\"onam\": {\"source\": \"countdown\", ...}} gives {{onam.days}}.")
     val data: Map<String, DataSource> = emptyMap(),
     val root: Node,
+    @Doc("v3: what a tap on the widget does, where no tapped container says otherwise. Without it the host app opens the widget.") val tap: TapAction? = null,
+)
+
+/** v3: what a tap does. */
+@Serializable
+enum class TapKind {
+    /** Open the widget in the host app (the default). */
+    @SerialName("open") OPEN,
+    /** Show a small sheet in the host app with a title, a line of text and up to 6 rows. */
+    @SerialName("sheet") SHEET,
+    /** Open another app: an Android package or an iOS URL scheme. */
+    @SerialName("app") APP,
+    /** Nothing happens. */
+    @SerialName("none") NONE,
+}
+
+@Serializable
+@Doc("v3: one label and value in a tap sheet. Both may contain bindings.")
+data class SheetRow(
+    @MaxLen(Limits.SHEET_LABEL_MAX) val label: String,
+    @MaxLen(Limits.SHEET_LABEL_MAX) val value: String,
+)
+
+@Serializable
+@Doc("v3: what a tap does: open (the widget in the host app), sheet (a small sheet with details), app (another app) or none. Never a web address.")
+data class TapAction(
+    @SerialName("do") val kind: TapKind = TapKind.OPEN,
+    @MaxLen(Limits.SHEET_TITLE_MAX) @Doc("sheet: the title. app: the app's name, shown if it isn't installed.") val title: String? = null,
+    @MaxLen(Limits.TEXT_MAX_LEN) @Doc("sheet: a line of text. Bindings allowed.") val text: String? = null,
+    @MaxItems(Limits.SHEET_MAX_ROWS) @Doc("sheet: up to 6 label and value rows.") val rows: List<SheetRow> = emptyList(),
+    @Pattern(Limits.ANDROID_PACKAGE) @Doc("app: Android package id, e.g. com.spotify.music.") val android: String? = null,
+    @Pattern(Limits.IOS_SCHEME) @Doc("app: iOS URL scheme without :// , e.g. spotify.") val ios: String? = null,
 )
 
 @Serializable
@@ -210,6 +242,8 @@ sealed interface ContainerNode {
     val pill: Boolean
     val width: Int?
     val height: Int?
+    // v3
+    val tap: TapAction?
 }
 
 /** Padding on each side after per-side overrides: top, end, bottom, start. */
@@ -239,6 +273,7 @@ data class ColumnNode(
     @Doc("v2: fully rounded ends; a square box becomes a circle.") override val pill: Boolean = false,
     @Range(Limits.BOX_MIN, Limits.BOX_MAX) @Doc("v2: fixed width.") override val width: Int? = null,
     @Range(Limits.BOX_MIN, Limits.BOX_MAX) @Doc("v2: fixed height.") override val height: Int? = null,
+    @Doc("v3: what a tap on this box does. Android home screens and iOS medium and large widgets honour it; iOS small widgets use the widget's tap.") override val tap: TapAction? = null,
     override val grow: Boolean = false,
     override val fill: Boolean = false,
 ) : Node(), ContainerNode
@@ -264,6 +299,7 @@ data class RowNode(
     @Doc("v2: fully rounded ends; a square box becomes a circle.") override val pill: Boolean = false,
     @Range(Limits.BOX_MIN, Limits.BOX_MAX) @Doc("v2: fixed width.") override val width: Int? = null,
     @Range(Limits.BOX_MIN, Limits.BOX_MAX) @Doc("v2: fixed height.") override val height: Int? = null,
+    @Doc("v3: what a tap on this box does. Android home screens and iOS medium and large widgets honour it; iOS small widgets use the widget's tap.") override val tap: TapAction? = null,
     override val grow: Boolean = false,
     override val fill: Boolean = false,
 ) : Node(), ContainerNode
@@ -287,6 +323,7 @@ data class StackNode(
     @Doc("v2: fully rounded ends; a square box becomes a circle.") override val pill: Boolean = false,
     @Range(Limits.BOX_MIN, Limits.BOX_MAX) @Doc("v2: fixed width.") override val width: Int? = null,
     @Range(Limits.BOX_MIN, Limits.BOX_MAX) @Doc("v2: fixed height.") override val height: Int? = null,
+    @Doc("v3: what a tap on this box does. Android home screens and iOS medium and large widgets honour it; iOS small widgets use the widget's tap.") override val tap: TapAction? = null,
     override val grow: Boolean = false,
     override val fill: Boolean = false,
 ) : Node(), ContainerNode
@@ -426,22 +463,218 @@ data class ClockNode(
 
 @Serializable
 @SerialName("game")
-@Doc("v2: a small game on a dot board: snake or a space shooter, with its score and buttons under the board. Apps run it in real time; home-screen widgets move one step per button tap where the platform allows taps (Android, iOS 17). At most one per widget.")
+@Doc("v2: a small game on a dot board, with its score and buttons under the board. v2 plays a built-in kind (snake or shooter); v3 can describe a whole game in rules instead. Apps run it in real time; home-screen widgets move one step per button tap where the platform allows taps (Android, iOS 17). At most one per widget.")
 data class GameNode(
-    val kind: GameKind,
+    @Doc("A built-in game: snake or shooter. Use kind or rules (v3), not both.") val kind: GameKind? = null,
+    @Doc("v3: the whole game as data: things, the player, spawns, hits and how to win or lose. Use kind or rules, not both.") val rules: GameRules? = null,
     @Range(Limits.GAME_COLS_MIN, Limits.GAME_COLS_MAX) @Doc("Board width in cells.") val cols: Int = 12,
     @Range(Limits.GAME_ROWS_MIN, Limits.GAME_ROWS_MAX) @Doc("Board height in cells.") val rows: Int = 8,
     @Range(Limits.CELL_MIN, Limits.CELL_MAX) val cell: Int = 6,
     @Range(0, Limits.CELL_GAP_MAX) val gap: Int = 2,
     val shape: CellShape = CellShape.DOT,
-    @Pattern(Limits.COLOR_REF) @Doc("The snake, or the ship and its shots.") val color: String = "accent",
-    @Pattern(Limits.COLOR_REF) @Doc("Food, or enemies.") val target: String = "fg",
+    @Pattern(Limits.COLOR_REF) @Doc("The snake, or the ship and its shots (built-in kinds).") val color: String = "accent",
+    @Pattern(Limits.COLOR_REF) @Doc("Food, or enemies (built-in kinds).") val target: String = "fg",
     @Pattern(Limits.COLOR_REF) @Doc("Colour of empty cells.") val track: String = "muted",
     @Range(Limits.GAME_SPEED_MIN, Limits.GAME_SPEED_MAX) @Doc("How fast the game runs in apps, 1 (slow) to 10.") val speed: Int = 5,
     @Doc("Show the score and buttons under the board.") val controls: Boolean = true,
     override val grow: Boolean = false,
     override val fill: Boolean = false,
 ) : Node()
+
+// ---------------------------------------------------------------------------------------------
+// v3 game rules. A game is a board of cells holding things. One thing is the player; others
+// are placed by spawns, move on their own, and react to each other through hits. Everything is
+// declarative and bounded: no expressions, no loops, a fixed list of actions.
+
+/** v3: a direction on the board. */
+@Serializable
+enum class GameDir(val dx: Int, val dy: Int) {
+    @SerialName("up") UP(0, -1),
+    @SerialName("down") DOWN(0, 1),
+    @SerialName("left") LEFT(-1, 0),
+    @SerialName("right") RIGHT(1, 0),
+}
+
+/** v3: how the player is controlled. */
+@Serializable
+enum class GameControl {
+    /** Keeps moving on its own; buttons turn it (snake). */
+    @SerialName("steer") STEER,
+    /** Moves one cell per button press (a ship, a paddle, a frog). */
+    @SerialName("step") STEP,
+}
+
+/** v3: which directions the player's buttons move it in. */
+@Serializable
+enum class GameAxis {
+    @SerialName("both") BOTH,
+    @SerialName("x") X,
+    @SerialName("y") Y,
+}
+
+/** v3: what happens when something reaches the edge of the board. */
+@Serializable
+enum class GameEdge {
+    /** Things only: it leaves the board. */
+    @SerialName("remove") REMOVE,
+    /** Comes back on the other side. */
+    @SerialName("wrap") WRAP,
+    /** Things only: turns back. */
+    @SerialName("bounce") BOUNCE,
+    /** Stays where it is. */
+    @SerialName("stop") STOP,
+    /** Player only: the game is lost. */
+    @SerialName("lose") LOSE,
+}
+
+/** v3: where a spawn puts things. */
+@Serializable
+enum class SpawnAt {
+    @SerialName("random") RANDOM,
+    @SerialName("top") TOP,
+    @SerialName("bottom") BOTTOM,
+    @SerialName("left") LEFT,
+    @SerialName("right") RIGHT,
+    @SerialName("cells") CELLS,
+    @SerialName("area") AREA,
+}
+
+/** v3: what a hit does. a and b are the two things that met. */
+@Serializable
+enum class HitAction {
+    @SerialName("remove_a") REMOVE_A,
+    @SerialName("remove_b") REMOVE_B,
+    @SerialName("score") SCORE,
+    @SerialName("grow") GROW,
+    @SerialName("life") LIFE,
+    @SerialName("lose") LOSE,
+    @SerialName("win") WIN,
+    @SerialName("bounce_a") BOUNCE_A,
+    @SerialName("bounce_b") BOUNCE_B,
+    @SerialName("reset") RESET,
+}
+
+@Serializable
+@Doc("v3: a thing moves by dx and dy (each -1, 0 or 1) once every few ticks.")
+data class GameMotion(
+    @Range(-1, 1) val dx: Int = 0,
+    @Range(-1, 1) val dy: Int = 0,
+    @Range(1, Limits.GAME_EVERY_MAX) @Doc("Move once every this many ticks.") val every: Int = 1,
+)
+
+@Serializable
+@Doc("v3: one kind of thing on the board, with how it looks and moves.")
+data class GameThing(
+    @Pattern(Limits.DATA_KEY) @Doc("Name used by the player, spawns and hits. Not top, bottom, left or right.") val id: String,
+    @Pattern(Limits.COLOR_REF) val color: String = "accent",
+    @Doc("dot or square; defaults to the board's shape.") val shape: CellShape? = null,
+    @Doc("0.1 to 1.") val opacity: Double = 1.0,
+    @Doc("How it moves on its own. Without move it stays put.") val move: GameMotion? = null,
+    @Doc("At the edge: remove, wrap, bounce or stop.") val edge: GameEdge = GameEdge.REMOVE,
+)
+
+@Serializable
+@Doc("v3: cells that follow the player, like a snake's body.")
+data class GameTail(
+    @Pattern(Limits.DATA_KEY) val thing: String,
+    @Range(0, Limits.GAME_TAIL_MAX) @Doc("Cells at the start.") val length: Int = 2,
+)
+
+@Serializable
+@Doc("v3: extra cells drawn around the player, like a ship's wings or a wide paddle.")
+data class GameBody(
+    @Pattern(Limits.DATA_KEY) val thing: String,
+    @MaxItems(Limits.GAME_BODY_MAX) @Doc("Offsets [dx, dy] from the player, each -2 to 2.") val cells: List<List<Int>>,
+)
+
+@Serializable
+@Doc("v3: the fire button launches this thing from the player; it moves by its own move.")
+data class GameFire(
+    @Pattern(Limits.DATA_KEY) val thing: String,
+    @Range(1, Limits.GAME_FIRE_MAX) @Doc("At most this many in flight.") val max: Int = 3,
+)
+
+@Serializable
+@Doc("v3: the thing the buttons control.")
+data class GamePlayer(
+    @Pattern(Limits.DATA_KEY) val thing: String,
+    @Doc("Start column; negative counts from the right (-1 is the last). Defaults to the middle.") val x: Int? = null,
+    @Doc("Start row; negative counts from the bottom (-1 is the last). Defaults to the middle.") val y: Int? = null,
+    @Doc("steer keeps moving and turns on a button; step moves one cell per press.") val control: GameControl = GameControl.STEER,
+    @Doc("Steer: the starting direction.") val dir: GameDir = GameDir.RIGHT,
+    @Range(1, Limits.GAME_EVERY_MAX) @Doc("Steer: move once every this many ticks.") val every: Int = 1,
+    @Doc("Which buttons it has: both (4 arrows), x (left and right) or y (up and down).") val axis: GameAxis = GameAxis.BOTH,
+    @Doc("At the edge: wrap, stop or lose.") val edge: GameEdge = GameEdge.STOP,
+    @Doc("Steer: allow turning straight back. Never when it has a tail.") val reverse: Boolean = false,
+    val tail: GameTail? = null,
+    val body: GameBody? = null,
+    val fire: GameFire? = null,
+    @Range(0, Limits.GAME_EVERY_MAX) @Doc("Falls one row every this many ticks (gravity); 0 means never.") val fall: Int = 0,
+    @Range(1, Limits.GAME_JUMP_MAX) @Doc("Step: cells moved by the up button.") val jump: Int = 1,
+)
+
+@Serializable
+@Doc("v3: a rectangle of cells. x and y may be negative to count from the right or bottom.")
+data class GameArea(val x: Int = 0, val y: Int = 0, @Range(1, Limits.GAME_COLS_MAX) val w: Int, @Range(1, Limits.GAME_ROWS_MAX) val h: Int)
+
+@Serializable
+@Doc("v3: puts things on the board: at the start, every few ticks, or whenever fewer than keep are left.")
+data class GameSpawn(
+    @Pattern(Limits.DATA_KEY) val thing: String,
+    @Doc("random free cell, a free cell on one edge (top, bottom, left, right), one of cells, or inside area.") val at: SpawnAt = SpawnAt.RANDOM,
+    @Range(0, Limits.GAME_SPAWN_START_MAX) @Doc("How many at the start. For cells and area, defaults to all of them.") val start: Int? = null,
+    @Range(0, Limits.GAME_SPAWN_EVERY_MAX) @Doc("One more every this many ticks; 0 means never.") val every: Int = 0,
+    @Range(0, Limits.GAME_KEEP_MAX) @Doc("Keep at least this many on the board.") val keep: Int = 0,
+    @Range(1, Limits.GAME_MAX_ENTITIES) @Doc("Never more than this many on the board.") val max: Int = Limits.GAME_MAX_ENTITIES,
+    @MaxItems(Limits.GAME_SPAWN_CELLS_MAX) @Doc("For at cells: [x, y] pairs, negative counts from the right or bottom.") val cells: List<List<Int>>? = null,
+    @Doc("For at area.") val area: GameArea? = null,
+)
+
+@Serializable
+@Doc("v3: when a meets b (or b is an edge: top, bottom, left, right), do these actions.")
+data class GameHit(
+    @Pattern(Limits.DATA_KEY) val a: String,
+    @Pattern(Limits.DATA_KEY) @Doc("A thing id, or top, bottom, left or right for a leaving the board there.") val b: String,
+    @SerialName("do") @MaxItems(Limits.GAME_ACTIONS_MAX) @Doc("remove_a, remove_b, score, grow, life, lose, win, bounce_a, bounce_b, reset.") val actions: List<HitAction>,
+    @Range(1, Limits.GAME_POINTS_MAX) @Doc("Points for score.") val points: Int = 1,
+)
+
+/** v3: a number in the game that a value rule watches. */
+@Serializable
+enum class GameValue {
+    @SerialName("score") SCORE,
+    @SerialName("tick") TICK,
+    @SerialName("lives") LIVES,
+    /** The length of the player's tail. */
+    @SerialName("length") LENGTH,
+}
+
+@Serializable
+@Doc("v3: a value rule. Once value reaches at (score, tick and length at or above it, lives at or below it), do the actions and change the settings given. Each rule fires once per game.")
+data class GameWhen(
+    val value: GameValue,
+    @Range(0, Limits.GAME_WHEN_AT_MAX) val at: Int,
+    @SerialName("do") @MaxItems(Limits.GAME_ACTIONS_MAX) @Doc("score, grow, life, lose, win or reset.") val actions: List<HitAction> = emptyList(),
+    @Range(0, Limits.GAME_POINTS_MAX) @Doc("Points for score.") val points: Int = 1,
+    @Range(Limits.GAME_SPEED_MIN, Limits.GAME_SPEED_MAX) @Doc("New speed in apps, 1 to 10.") val speed: Int? = null,
+    @Range(0, Limits.GAME_MAX_SPAWNS - 1) @Doc("Index of a spawn whose every changes.") val spawn: Int? = null,
+    @Range(0, Limits.GAME_SPAWN_EVERY_MAX) @Doc("The spawn's new every; 0 stops it.") val every: Int? = null,
+)
+
+@Serializable
+@Doc("v3: a whole game described as data.")
+data class GameRules(
+    @MaxItems(Limits.GAME_MAX_THINGS) val things: List<GameThing>,
+    val player: GamePlayer,
+    @MaxItems(Limits.GAME_MAX_SPAWNS) val spawn: List<GameSpawn> = emptyList(),
+    @MaxItems(Limits.GAME_MAX_HITS) val hits: List<GameHit> = emptyList(),
+    @Range(1, Limits.GAME_LIVES_MAX) val lives: Int = 1,
+    @Range(0, Limits.GAME_GOAL_MAX) @Doc("Win at this score; 0 means no goal.") val goal: Int = 0,
+    @Pattern(Limits.DATA_KEY) @Doc("Win when none of this thing is left, e.g. bricks.") val clear: String? = null,
+    @Range(0, Limits.GAME_SPAWN_EVERY_MAX) @Doc("One point every this many ticks survived; 0 means never.") val scoreEvery: Int = 0,
+    @Range(0, Limits.GAME_GOAL_MAX) @Doc("In apps, one speed step faster every this many points; 0 means never.") val faster: Int = 0,
+    @SerialName("when") @MaxItems(Limits.GAME_MAX_WHEN) @Doc("Value rules, e.g. at score 10 go faster or win.") val whenRules: List<GameWhen> = emptyList(),
+)
 
 @Serializable
 @SerialName("image")
@@ -455,6 +688,19 @@ data class ImageNode(
     @Doc("Fully rounded: a square image becomes a circle (avatars).") val pill: Boolean = false,
     @Pattern(Limits.COLOR_REF) @Doc("Colour laid over the picture, usually with alpha like #00000066, so text on top stays readable.") val scrim: String? = null,
     @Range(0, Limits.BLUR_MAX) val blur: Int = 0,
+    override val grow: Boolean = false,
+    override val fill: Boolean = false,
+) : Node()
+
+@Serializable
+@SerialName("html")
+@Doc("v3: a small web page (HTML, CSS and JS) that runs only inside the host app, offline and sandboxed. Home screens show the host's snapshot of it, or label.")
+data class HtmlNode(
+    @MaxLen(Limits.HTML_MAX) @Doc("Body markup. No script, iframe, form, link, meta or base tags; scripts go in js.") val html: String,
+    @MaxLen(Limits.CSS_MAX) val css: String = "",
+    @MaxLen(Limits.JS_MAX) @Doc("Script run after the page loads. It can call dotspec.tap({...}) with a tap action and read dotspec.theme; it has no network, storage or files.") val js: String = "",
+    @Range(Limits.BOX_MIN, Limits.BOX_MAX) val height: Int? = null,
+    @MaxLen(Limits.LABEL_MAX_LEN) @Doc("Shown on home screens until the host has a snapshot.") val label: String? = null,
     override val grow: Boolean = false,
     override val fill: Boolean = false,
 ) : Node()

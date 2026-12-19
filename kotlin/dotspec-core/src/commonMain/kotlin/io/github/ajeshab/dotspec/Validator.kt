@@ -37,10 +37,13 @@ object DotSpecValidator {
         fun warn(path: String, code: String, msg: String) { issues += Issue(path, code, msg, Severity.WARNING) }
 
         if (spec.v < Limits.V1 || spec.v > Limits.VERSION) {
-            err("$.v", "version", "Unknown DotSpec version ${spec.v}; use 1 or ${Limits.VERSION}.")
-        } else if (spec.v < 2) {
-            Versions.v2Features(spec).forEach { f ->
+            err("$.v", "version", "Unknown DotSpec version ${spec.v}; use 1, 2 or ${Limits.VERSION}.")
+        } else {
+            if (spec.v < 2) Versions.v2Features(spec).forEach { f ->
                 err(f.path, "version", "This uses ${f.what}, which needs DotSpec v2; set \"v\": 2.")
+            }
+            if (spec.v < 3) Versions.v3Features(spec).forEach { f ->
+                err(f.path, "version", "This uses ${f.what}, which needs DotSpec v3; set \"v\": 3.")
             }
         }
 
@@ -83,6 +86,8 @@ object DotSpecValidator {
             }
         }
 
+        spec.tap?.let { checkTap(spec, it, "$.tap", issues) }
+
         // Tree
         var count = 0
         var maxDepth = 0
@@ -103,6 +108,9 @@ object DotSpecValidator {
         var games = 0
         spec.root.walk { n, _ -> if (n is GameNode) games++ }
         if (games > Limits.MAX_GAMES) err("$.root", "games", "A widget can have only one game node (found $games).")
+        var pages = 0
+        spec.root.walk { n, _ -> if (n is HtmlNode) pages++ }
+        if (pages > Limits.MAX_HTML) err("$.root", "html", "A widget can have only one html node (found $pages).")
         if (maxDepth > Limits.MAX_DEPTH) err("$.root", "depth", "Tree is $maxDepth levels deep; the limit is ${Limits.MAX_DEPTH}.")
 
         return ValidationResult(issues)
@@ -135,6 +143,7 @@ object DotSpecValidator {
             checkRange(issues, "$path.borderWidth", node.borderWidth, Limits.BORDER_MIN, Limits.BORDER_MAX)
             node.width?.let { checkRange(issues, "$path.width", it, Limits.BOX_MIN, Limits.BOX_MAX) }
             node.height?.let { checkRange(issues, "$path.height", it, Limits.BOX_MIN, Limits.BOX_MAX) }
+            node.tap?.let { checkTap(spec, it, "$path.tap", issues) }
         }
 
         when (node) {
@@ -240,7 +249,13 @@ object DotSpecValidator {
                 color("$path.color", node.color)
                 color("$path.target", node.target)
                 color("$path.track", node.track)
+                when {
+                    node.kind == null && node.rules == null -> err(path, "game", "A game needs kind (snake or shooter) or rules (v3).")
+                    node.kind != null && node.rules != null -> err(path, "game", "Use kind or rules, not both.")
+                }
+                node.rules?.let { GameRulesValidator.check(it, node.cols, node.rows, "$path.rules", issues) }
             }
+            is HtmlNode -> HtmlRules.check(node, path, issues)
             is ImageNode -> {
                 if (!dataKey.matches(node.src)) err("$path.src", "image_src", "src is a key the app supplies a picture for: lowercase letters, digits and _, up to 16 chars. Links are not allowed.")
                 node.width?.let { checkRange(issues, "$path.width", it, Limits.BOX_MIN, Limits.BOX_MAX) }
@@ -249,6 +264,40 @@ object DotSpecValidator {
                 checkRange(issues, "$path.blur", node.blur, 0, Limits.BLUR_MAX)
                 color("$path.scrim", node.scrim)
             }
+        }
+    }
+
+    /** URL schemes a tap may never open: web pages, files, scripts, calls and messages. */
+    val blockedSchemes = setOf("http", "https", "file", "ftp", "javascript", "data", "about", "blob", "content", "intent", "tel", "telprompt", "sms", "mailto", "facetime", "facetime-audio")
+
+    private fun checkTap(spec: DotSpec, t: TapAction, path: String, issues: MutableList<Issue>) {
+        fun err(p: String, msg: String) { issues += Issue(p, "tap", msg) }
+        val sheetFields = t.text != null || t.rows.isNotEmpty()
+        val appFields = t.android != null || t.ios != null
+        when (t.kind) {
+            TapKind.SHEET -> {
+                if (t.title == null && t.text == null && t.rows.isEmpty()) err(path, "A sheet needs a title, text or rows.")
+                if (appFields) err(path, "android and ios are only for do app.")
+            }
+            TapKind.APP -> {
+                if (!appFields) err(path, "do app needs an android package, an ios URL scheme, or both.")
+                if (sheetFields) err(path, "text and rows are only for do sheet.")
+            }
+            TapKind.OPEN, TapKind.NONE -> if (t.title != null || sheetFields || appFields) err(path, "do ${t.kind.name.lowercase()} takes no other fields.")
+        }
+        t.title?.let { checkText(issues, "$path.title", it, Limits.SHEET_TITLE_MAX); checkTemplate(spec, "$path.title", it, issues) }
+        t.text?.let { checkText(issues, "$path.text", it, Limits.TEXT_MAX_LEN); checkTemplate(spec, "$path.text", it, issues) }
+        if (t.rows.size > Limits.SHEET_MAX_ROWS) err("$path.rows", "At most ${Limits.SHEET_MAX_ROWS} rows.")
+        t.rows.forEachIndexed { i, r ->
+            checkText(issues, "$path.rows[$i].label", r.label, Limits.SHEET_LABEL_MAX)
+            checkTemplate(spec, "$path.rows[$i].label", r.label, issues)
+            checkText(issues, "$path.rows[$i].value", r.value, Limits.SHEET_LABEL_MAX)
+            checkTemplate(spec, "$path.rows[$i].value", r.value, issues)
+        }
+        t.android?.let { if (!Regex(Limits.ANDROID_PACKAGE).matches(it) || it.length > 100) err("$path.android", "Use an Android package id like com.spotify.music.") }
+        t.ios?.let {
+            if (!Regex(Limits.IOS_SCHEME).matches(it)) err("$path.ios", "Use an iOS URL scheme name like spotify, without :// or a path.")
+            else if (it.lowercase() in blockedSchemes) err("$path.ios", "Taps open apps, not web pages, files, calls or messages.")
         }
     }
 

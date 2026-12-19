@@ -1094,5 +1094,632 @@
     ]
    }
   }
+ },
+ {
+  "name": "game rules need v3",
+  "expect": "version",
+  "spec": {
+   "v": 2,
+   "size": "large",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "game",
+      "rules": {
+       "things": [
+        {
+         "id": "me"
+        },
+        {
+         "id": "food"
+        }
+       ],
+       "player": {
+        "thing": "me"
+       }
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "game with kind and rules",
+  "expect": "game",
+  "spec": {
+   "v": 3,
+   "size": "large",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "game",
+      "rules": {
+       "things": [
+        {
+         "id": "me"
+        },
+        {
+         "id": "food"
+        }
+       ],
+       "player": {
+        "thing": "me"
+       }
+      },
+      "kind": "snake"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "game with neither kind nor rules",
+  "expect": "game",
+  "spec": {
+   "v": 3,
+   "size": "small",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "game"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "unknown player thing",
+  "expect": "thing",
+  "spec": {
+   "v": 3,
+   "size": "large",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "game",
+      "rules": {
+       "things": [
+        {
+         "id": "me"
+        }
+       ],
+       "player": {
+        "thing": "you"
+       }
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "duplicate thing id",
+  "expect": "thing",
+  "spec": {
+   "v": 3,
+   "size": "large",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "game",
+      "rules": {
+       "things": [
+        {
+         "id": "me"
+        },
+        {
+         "id": "me"
+        }
+       ],
+       "player": {
+        "thing": "me"
+       }
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "thing named like an edge",
+  "expect": "thing",
+  "spec": {
+   "v": 3,
+   "size": "large",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "game",
+      "rules": {
+       "things": [
+        {
+         "id": "me"
+        },
+        {
+         "id": "top"
+        }
+       ],
+       "player": {
+        "thing": "me"
+       }
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "hit on unknown thing",
+  "expect": "thing",
+  "spec": {
+   "v": 3,
+   "size": "large",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "game",
+      "rules": {
+       "things": [
+        {
+         "id": "me"
+        },
+        {
+         "id": "food"
+        }
+       ],
+       "player": {
+        "thing": "me"
+       },
+       "hits": [
+        {
+         "a": "me",
+         "b": "ghost",
+         "do": [
+          "score"
+         ]
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "hit removes the player",
+  "expect": "rules",
+  "spec": {
+   "v": 3,
+   "size": "large",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "game",
+      "rules": {
+       "things": [
+        {
+         "id": "me"
+        },
+        {
+         "id": "food"
+        }
+       ],
+       "player": {
+        "thing": "me"
+       },
+       "hits": [
+        {
+         "a": "me",
+         "b": "food",
+         "do": [
+          "remove_a"
+         ]
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "grow without a tail",
+  "expect": "rules",
+  "spec": {
+   "v": 3,
+   "size": "large",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "game",
+      "rules": {
+       "things": [
+        {
+         "id": "me"
+        },
+        {
+         "id": "food"
+        }
+       ],
+       "player": {
+        "thing": "me"
+       },
+       "hits": [
+        {
+         "a": "me",
+         "b": "food",
+         "do": [
+          "grow"
+         ]
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "spawn the player",
+  "expect": "rules",
+  "spec": {
+   "v": 3,
+   "size": "large",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "game",
+      "rules": {
+       "things": [
+        {
+         "id": "me"
+        },
+        {
+         "id": "food"
+        }
+       ],
+       "player": {
+        "thing": "me"
+       },
+       "spawn": [
+        {
+         "thing": "me"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "too many lives",
+  "expect": "range",
+  "spec": {
+   "v": 3,
+   "size": "large",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "game",
+      "rules": {
+       "things": [
+        {
+         "id": "me"
+        },
+        {
+         "id": "food"
+        }
+       ],
+       "player": {
+        "thing": "me"
+       },
+       "lives": 12
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "move too fast",
+  "expect": "range",
+  "spec": {
+   "v": 3,
+   "size": "large",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "game",
+      "rules": {
+       "things": [
+        {
+         "id": "me"
+        },
+        {
+         "id": "rock",
+         "move": {
+          "dy": 2
+         }
+        }
+       ],
+       "player": {
+        "thing": "me"
+       }
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "value rule with nothing to do",
+  "expect": "rules",
+  "spec": {
+   "v": 3,
+   "size": "large",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "game",
+      "rules": {
+       "things": [
+        {
+         "id": "me"
+        },
+        {
+         "id": "food"
+        }
+       ],
+       "player": {
+        "thing": "me"
+       },
+       "when": [
+        {
+         "value": "score",
+         "at": 5
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "clear names an unspawned thing",
+  "expect": "rules",
+  "spec": {
+   "v": 3,
+   "size": "large",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "game",
+      "rules": {
+       "things": [
+        {
+         "id": "me"
+        },
+        {
+         "id": "food"
+        }
+       ],
+       "player": {
+        "thing": "me"
+       },
+       "clear": "food"
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "tap actions need v3",
+  "expect": "version",
+  "spec": {
+   "v": 2,
+   "size": "medium",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "hi"
+     }
+    ],
+    "tap": {
+     "do": "open"
+    }
+   }
+  }
+ },
+ {
+  "name": "sheet without content",
+  "expect": "tap",
+  "spec": {
+   "v": 3,
+   "size": "medium",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "hi"
+     }
+    ],
+    "tap": {
+     "do": "sheet"
+    }
+   }
+  }
+ },
+ {
+  "name": "app without a target",
+  "expect": "tap",
+  "spec": {
+   "v": 3,
+   "size": "medium",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "hi"
+     }
+    ],
+    "tap": {
+     "do": "app",
+     "title": "Music"
+    }
+   }
+  }
+ },
+ {
+  "name": "app with a web scheme",
+  "expect": "tap",
+  "spec": {
+   "v": 3,
+   "size": "medium",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "hi"
+     }
+    ]
+   },
+   "tap": {
+    "do": "app",
+    "ios": "https"
+   }
+  }
+ },
+ {
+  "name": "app with a bad package",
+  "expect": "tap",
+  "spec": {
+   "v": 3,
+   "size": "medium",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "text",
+      "value": "hi"
+     }
+    ],
+    "tap": {
+     "do": "app",
+     "android": "spotify"
+    }
+   }
+  }
+ },
+ {
+  "name": "html needs v3",
+  "expect": "version",
+  "spec": {
+   "v": 2,
+   "size": "medium",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "html",
+      "html": "<p>hi</p>"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "html with a script tag",
+  "expect": "html",
+  "spec": {
+   "v": 3,
+   "size": "medium",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "html",
+      "html": "<script>alert(1)</script>"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "html that loads the network",
+  "expect": "html",
+  "spec": {
+   "v": 3,
+   "size": "medium",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "html",
+      "html": "<p>x</p>",
+      "js": "fetch('/x')"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "html with a link",
+  "expect": "html",
+  "spec": {
+   "v": 3,
+   "size": "medium",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "html",
+      "html": "<img src=\"https://x.test/a.png\">"
+     }
+    ]
+   }
+  }
+ },
+ {
+  "name": "two html nodes",
+  "expect": "html",
+  "spec": {
+   "v": 3,
+   "size": "large",
+   "root": {
+    "type": "column",
+    "children": [
+     {
+      "type": "html",
+      "html": "<p>a</p>"
+     },
+     {
+      "type": "html",
+      "html": "<p>b</p>"
+     }
+    ]
+   }
+  }
  }
 ]

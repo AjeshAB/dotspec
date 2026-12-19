@@ -1,0 +1,15 @@
+{
+  "v": 3,
+  "size": "medium",
+  "theme": { "bg": "#0F172A", "fg": "#F8FAFC", "accent": "#F472B6", "muted": "#334155", "radius": 22 },
+  "root": {
+    "type": "column", "padding": 0,
+    "children": [
+      { "type": "html", "fill": true, "height": 150, "label": "Open to see the bubbles",
+        "html": "<div id=\"b\"></div><p class=\"t\">Tap a bubble</p>",
+        "css": "#b{position:absolute;inset:0}.o{position:absolute;border-radius:50%;background:var(--accent);opacity:.8}.t{position:absolute;bottom:8px;left:12px;margin:0;font-size:12px;color:var(--fg)}",
+        "js": "var b=document.getElementById('b');var n=0;function add(){var d=document.createElement('div');var s=12+Math.random()*28;d.className='o';d.style.width=s+'px';d.style.height=s+'px';d.style.left=Math.random()*90+'%';d.style.top=Math.random()*70+'%';d.onclick=function(){b.removeChild(d);n++;if(n==10){dotspec.tap({do:'sheet',title:'Nice',text:'You popped 10 bubbles'});}};b.appendChild(d);}\nsetInterval(add,700);"
+      }
+    ]
+  }
+}

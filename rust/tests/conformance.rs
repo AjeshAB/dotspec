@@ -26,14 +26,14 @@ fn samples_are_valid_and_round_trip() {
         let again = dotspec::parse(&serde_json::to_string(&spec).unwrap()).unwrap();
         assert_eq!(spec, again, "{name} round trip");
     }
-    assert!(n >= 31, "expected at least 31 samples, found {n}");
+    assert!(n >= 37, "expected at least 37 samples, found {n}");
 }
 
 #[test]
 fn conformance_cases_fail_with_expected_code() {
     let text = std::fs::read_to_string(repo().join("conformance/invalid.json")).unwrap();
     let cases: Vec<serde_json::Value> = serde_json::from_str(&text).unwrap();
-    assert!(cases.len() >= 45);
+    assert!(cases.len() >= 72);
     let mut failures = Vec::new();
     for case in &cases {
         let name = case["name"].as_str().unwrap();

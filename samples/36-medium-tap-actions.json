@@ -1,0 +1,19 @@
+{
+  "v": 3,
+  "size": "medium",
+  "theme": { "bg": "#FFFFFF", "fg": "#111111", "accent": "#1DB954", "muted": "#8A8A8A", "radius": 22 },
+  "data": { "trip": { "source": "countdown", "to": "2027-03-14", "label": "Goa" } },
+  "tap": { "do": "sheet", "title": "Trip to {{trip.label}}", "text": "{{trip.days}} days to go", "rows": [ { "label": "Date", "value": "{{trip.date}}" } ] },
+  "root": {
+    "type": "row", "padding": 14, "gap": 10, "align": "center",
+    "children": [
+      { "type": "column", "grow": true, "gap": 2, "children": [
+        { "type": "text", "value": "{{trip.days}} days", "style": "headline", "weight": "bold" },
+        { "type": "text", "value": "until {{trip.label}}", "style": "caption", "color": "muted" }
+      ]},
+      { "type": "column", "pill": true, "bg": "accent", "padding": 10,
+        "tap": { "do": "app", "title": "Spotify", "android": "com.spotify.music", "ios": "spotify" },
+        "children": [ { "type": "icon", "name": "music", "size": 20, "color": "bg" } ] }
+    ]
+  }
+}

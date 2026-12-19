@@ -51,8 +51,23 @@ object Versions {
         return out
     }
 
+    /** Every v3 feature the spec uses, in tree order. */
+    fun v3Features(spec: DotSpec): List<Feature> {
+        val out = mutableListOf<Feature>()
+        fun visit(node: Node, path: String) {
+            if (node is GameNode && node.rules != null) out += Feature("$path.rules", "game rules")
+            if (node is HtmlNode) out += Feature(path, "html nodes")
+            if (node is ContainerNode && node.tap != null) out += Feature("$path.tap", "tap actions")
+            if (node is ContainerNode) node.children.forEachIndexed { i, c -> visit(c, "$path.children[$i]") }
+        }
+        if (spec.tap != null) out += Feature("$.tap", "tap actions")
+        visit(spec.root, "$.root")
+        return out
+    }
+
     /** The lowest version that can describe this spec. */
     fun required(spec: DotSpec): Int {
+        if (v3Features(spec).isNotEmpty()) return 3
         if (v2Features(spec).isNotEmpty()) return 2
         var count = 0
         spec.root.walk { _, _ -> count++ }

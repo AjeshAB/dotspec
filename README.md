@@ -25,11 +25,16 @@ generate with a model, and every platform renders the same file the same way.
 
 The format is defined in [SPEC.md](SPEC.md) and in the generated JSON Schemas,
 [schema/dotspec.v1.schema.json](schema/dotspec.v1.schema.json) and
-[schema/dotspec.v2.schema.json](schema/dotspec.v2.schema.json). Version 2 adds bar, line and
+[schema/dotspec.v2.schema.json](schema/dotspec.v2.schema.json) and
+[schema/dotspec.v3.schema.json](schema/dotspec.v3.schema.json). Version 2 adds bar, line and
 area charts, arc gauges and segmented progress, dot grids and heatmaps, dot-matrix text, live
 analog clocks, pictures supplied by your app, gradients, borders, pill shapes, per-side
-padding, fixed box sizes, and text weight, size and strike-through. There are 31 sample widgets
-in [samples/](samples/), 11 of them v2.
+padding, fixed box sizes, and text weight, size and strike-through. Version 3 adds games
+described as rules (things, a player, spawns, hits and value rules like "at score 10, go
+faster"), tap actions (open the widget, show a details sheet, open another app) and an `html`
+node that runs a small offline page inside the host app. `DotSpecEdits` changes a spec with
+small checked operations, and `Support.of` reports what works on Android and iOS. There are 37
+sample widgets in [samples/](samples/), 11 of them v2 and 6 of them v3.
 
 ## What is in this repo
 

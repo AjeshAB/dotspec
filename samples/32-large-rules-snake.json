@@ -1,0 +1,28 @@
+{
+  "v": 3,
+  "size": "large",
+  "theme": { "bg": "#0B0B0C", "fg": "#F2F2F2", "accent": "#FF3B30", "muted": "#2A2A2D", "font": "mono", "radius": 24 },
+  "root": {
+    "type": "column", "padding": 14, "gap": 8, "align": "center",
+    "children": [
+      { "type": "dotmatrix", "value": "SNAKE", "dot": 3, "gap": 1, "color": "fg" },
+      { "type": "game", "cols": 16, "rows": 12, "cell": 8, "gap": 2, "speed": 4,
+        "rules": {
+          "things": [
+            { "id": "head", "color": "accent" },
+            { "id": "tail", "color": "accent", "opacity": 0.6 },
+            { "id": "food", "color": "fg" }
+          ],
+          "player": { "thing": "head", "dir": "right", "edge": "wrap", "tail": { "thing": "tail", "length": 2 } },
+          "spawn": [ { "thing": "food", "keep": 1 } ],
+          "hits": [
+            { "a": "head", "b": "food", "do": ["remove_b", "score", "grow"] },
+            { "a": "head", "b": "tail", "do": ["lose"] }
+          ],
+          "faster": 5,
+          "when": [ { "value": "score", "at": 20, "do": ["win"] } ]
+        }
+      }
+    ]
+  }
+}

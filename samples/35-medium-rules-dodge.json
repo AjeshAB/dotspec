@@ -1,0 +1,27 @@
+{
+  "v": 3,
+  "size": "medium",
+  "theme": { "bg": "#0E1A12", "fg": "#E6F4EA", "accent": "#34C759", "muted": "#1E3326", "radius": 22 },
+  "root": {
+    "type": "row", "padding": 12, "gap": 12, "align": "center",
+    "children": [
+      { "type": "column", "gap": 2, "children": [
+        { "type": "text", "value": "Dodge", "style": "title", "weight": "bold" },
+        { "type": "text", "value": "Stay alive", "style": "caption", "color": "muted" }
+      ]},
+      { "type": "game", "cols": 10, "rows": 6, "cell": 6, "gap": 2, "speed": 4,
+        "rules": {
+          "things": [
+            { "id": "you", "color": "accent" },
+            { "id": "rock", "color": "fg", "shape": "square", "move": { "dy": 1, "every": 2 } }
+          ],
+          "player": { "thing": "you", "y": -1, "control": "step", "axis": "x" },
+          "spawn": [ { "thing": "rock", "at": "top", "every": 3, "max": 6 } ],
+          "hits": [ { "a": "rock", "b": "you", "do": ["lose"] } ],
+          "scoreEvery": 5,
+          "when": [ { "value": "tick", "at": 120, "speed": 7, "spawn": 0, "every": 2 } ]
+        }
+      }
+    ]
+  }
+}
