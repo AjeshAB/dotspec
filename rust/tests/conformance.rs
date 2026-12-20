@@ -1,6 +1,6 @@
-//! The Rust validator must agree with the Kotlin and Swift ones on the shared files:
-//! every sample in samples/ is valid with no warnings, and every case in
-//! conformance/invalid.json fails with its expected issue code.
+//! The Rust validator must agree with the Kotlin and Swift ones on the shared files: every case
+//! in conformance/invalid.json fails with its expected issue code, every JavaScript sample in
+//! samples/ draws valid trees, and old JSON widgets convert to JavaScript.
 
 use dotspec::{self, Severity};
 use std::path::PathBuf;
@@ -9,31 +9,17 @@ fn repo() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_path_buf()
 }
 
-#[test]
-fn samples_are_valid_and_round_trip() {
-    let mut n = 0;
-    let mut paths: Vec<_> = std::fs::read_dir(repo().join("samples")).unwrap().map(|e| e.unwrap().path()).collect();
+fn files(dir: &str, ext: &str) -> Vec<PathBuf> {
+    let mut paths: Vec<_> = std::fs::read_dir(repo().join(dir)).unwrap().map(|e| e.unwrap().path()).collect();
     paths.sort();
-    for path in paths.into_iter().filter(|p| p.extension().is_some_and(|e| e == "json")) {
-        n += 1;
-        let name = path.file_name().unwrap().to_string_lossy().to_string();
-        let text = std::fs::read_to_string(&path).unwrap();
-        let spec = dotspec::parse(&text).unwrap_or_else(|e| panic!("{name}: {e}"));
-        let report = dotspec::validate(&spec);
-        assert!(report.issues.is_empty(), "{name}: {:?}", report.issues);
-        assert!(name.contains(spec.size.as_str()), "{name}: size {:?} not in file name", spec.size);
-        // Round trip: encode and parse again gives the same spec.
-        let again = dotspec::parse(&serde_json::to_string(&spec).unwrap()).unwrap();
-        assert_eq!(spec, again, "{name} round trip");
-    }
-    assert!(n >= 37, "expected at least 37 samples, found {n}");
+    paths.into_iter().filter(|p| p.extension().is_some_and(|e| e == ext)).collect()
 }
 
 #[test]
 fn conformance_cases_fail_with_expected_code() {
     let text = std::fs::read_to_string(repo().join("conformance/invalid.json")).unwrap();
     let cases: Vec<serde_json::Value> = serde_json::from_str(&text).unwrap();
-    assert!(cases.len() >= 72);
+    assert!(cases.len() >= 60);
     let mut failures = Vec::new();
     for case in &cases {
         let name = case["name"].as_str().unwrap();
@@ -48,35 +34,69 @@ fn conformance_cases_fail_with_expected_code() {
 }
 
 #[test]
-fn autofix_repairs_ranges() {
-    let json = r#"{"v":1,"size":"small","root":{"type":"column","padding":99,"children":[
-        {"type":"text","value":"hi","maxLines":9},{"type":"progress","value":"1.7","size":500}]}}"#;
-    let spec = dotspec::parse(json).unwrap();
-    assert!(!dotspec::validate(&spec).is_valid());
-    let (fixed, fixes) = dotspec::autofix::fix(&spec);
-    assert_eq!(fixes.len(), 4, "{fixes:?}");
-    assert!(dotspec::validate(&fixed).is_valid(), "{:?}", dotspec::validate(&fixed).issues);
-}
-
-#[test]
-fn autofix_moves_v1_up_when_it_uses_v2() {
-    let json = r#"{"v":1,"size":"small","root":{"type":"column","children":[{"type":"icon","name":"play"}]}}"#;
-    let spec = dotspec::parse(json).unwrap();
-    assert!(!dotspec::validate(&spec).is_valid());
-    let (fixed, fixes) = dotspec::autofix::fix(&spec);
-    assert_eq!(fixed.v, 2);
-    assert_eq!(fixes, vec!["$.v set to 2".to_string()]);
-    assert!(dotspec::validate(&fixed).is_valid());
-}
-
-#[test]
-fn every_sample_names_the_lowest_version_it_needs() {
-    for e in std::fs::read_dir(repo().join("samples")).unwrap() {
-        let path = e.unwrap().path();
-        if path.extension().is_none_or(|x| x != "json") {
+fn old_json_widgets_without_games_or_pages_still_validate() {
+    for path in files("conformance/legacy", "json") {
+        let text = std::fs::read_to_string(&path).unwrap();
+        if text.contains("\"game\"") || text.contains("\"html\"") {
             continue;
         }
-        let spec = dotspec::parse(&std::fs::read_to_string(&path).unwrap()).unwrap();
-        assert_eq!(dotspec::versions::required(&spec), spec.v, "{}", path.display());
+        let report = dotspec::validate_json(&text);
+        assert!(report.is_valid(), "{}: {:?}", path.display(), report.issues);
     }
+}
+
+#[cfg(feature = "js")]
+#[test]
+fn every_js_sample_checks_clean() {
+    let samples = files("samples", "js");
+    assert_eq!(samples.len(), 41);
+    let mut problems = Vec::new();
+    for path in samples {
+        let name = path.file_name().unwrap().to_string_lossy().to_string();
+        let r = dotspec::js::check(&std::fs::read_to_string(&path).unwrap());
+        problems.extend(r.problems.iter().map(|p| format!("{name}: {p}")));
+        problems.extend(r.warnings.iter().map(|p| format!("{name} warning: {p}")));
+        assert!(!r.trees.is_empty(), "{name}: no trees");
+        assert!(r.sizes.iter().any(|s| name.contains(&format!("-{s}-"))), "{name}: doesn't list its own size");
+        for t in &r.trees {
+            let again = dotspec::parse(&serde_json::to_string(t).unwrap()).unwrap();
+            assert_eq!(t, &again, "{name} round trip");
+        }
+    }
+    assert!(problems.is_empty(), "\n{}", problems.join("\n"));
+}
+
+#[cfg(feature = "js")]
+#[test]
+fn old_json_widgets_convert_to_js_that_checks_clean() {
+    for path in files("conformance/legacy", "json") {
+        let name = path.file_name().unwrap().to_string_lossy().to_string();
+        let (source, notes) = dotspec::js::to_js(&std::fs::read_to_string(&path).unwrap(), &name).unwrap();
+        let r = dotspec::js::check(&source);
+        assert!(r.problems.is_empty(), "{name}: {:?}\n{source}", r.problems);
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(!notes.is_empty(), text.contains("\"game\"") || text.contains("\"html\""), "{name}: {notes:?}");
+    }
+}
+
+#[cfg(feature = "js")]
+#[test]
+fn broken_and_runaway_widgets_are_reported() {
+    let r = dotspec::js::check("widget({");
+    assert!(r.problems[0].contains("failed to load"), "{:?}", r.problems);
+    let r = dotspec::js::check("widget({ render() { for (;;) {} } });");
+    assert!(r.problems.iter().any(|p| p.contains("too long")), "{:?}", r.problems);
+    let r = dotspec::js::check("widget({ render() { const a = []; for (;;) a.push(new Array(100000).fill(1)); } });");
+    assert!(!r.problems.is_empty());
+    let r = dotspec::js::check("widget({ sizes: [\"small\"], render() { return Column(Text(\"ok\")); } });");
+    assert!(r.problems.is_empty(), "{:?}", r.problems);
+}
+
+#[cfg(feature = "js")]
+#[test]
+fn inspect_reads_params_and_uses() {
+    let info = dotspec::js::inspect(&std::fs::read_to_string(repo().join("samples/40-medium-countdown.js")).unwrap()).unwrap();
+    assert_eq!(info["params"][1]["type"], "date");
+    let info = dotspec::js::inspect(&std::fs::read_to_string(repo().join("samples/38-large-phone-status.js")).unwrap()).unwrap();
+    assert!(info["uses"].as_array().unwrap().iter().any(|u| u == "battery"));
 }

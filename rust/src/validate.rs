@@ -14,15 +14,28 @@ pub mod limits {
     pub const V3: i32 = 3;
     pub const V1: i32 = 1;
     pub const MAX_DEPTH: usize = 6;
+    pub const MAX_DEPTH_V3: usize = 8;
     pub const MAX_NODES: usize = 30;
     pub const MAX_NODES_V2: usize = 40;
+    pub const MAX_NODES_V3: usize = 80;
     pub fn max_nodes(v: i32) -> usize {
-        if v >= 2 {
+        if v >= 3 {
+            MAX_NODES_V3
+        } else if v >= 2 {
             MAX_NODES_V2
         } else {
             MAX_NODES
         }
     }
+    pub fn max_depth(v: i32) -> usize {
+        if v >= 3 {
+            MAX_DEPTH_V3
+        } else {
+            MAX_DEPTH
+        }
+    }
+    pub const GRID_MAX_COLORS: usize = 8;
+    pub const ACTION_ARGS_MAX: usize = 256;
     pub const MAX_CHILDREN: usize = 10;
     pub const MAX_DATA_SOURCES: usize = 4;
     pub const PADDING_MAX: i32 = 32;
@@ -60,36 +73,6 @@ pub mod limits {
     pub const DOT_GAP_MAX: i32 = 6;
     pub const CLOCK: (i32, i32) = (32, 240);
     pub const BLUR_MAX: i32 = 24;
-    pub const GAME_COLS: (i32, i32) = (6, 24);
-    pub const GAME_ROWS: (i32, i32) = (5, 16);
-    pub const GAME_SPEED: (i32, i32) = (1, 10);
-    pub const MAX_GAMES: usize = 1;
-    pub const HTML_MAX: usize = 16_000;
-    pub const CSS_MAX: usize = 8_000;
-    pub const JS_MAX: usize = 16_000;
-    pub const MAX_HTML: usize = 1;
-    pub const GAME_MAX_THINGS: usize = 8;
-    pub const GAME_MAX_SPAWNS: usize = 8;
-    pub const GAME_MAX_HITS: usize = 16;
-    pub const GAME_ACTIONS_MAX: usize = 6;
-    pub const GAME_EVERY_MAX: i32 = 10;
-    pub const GAME_JUMP_MAX: i32 = 4;
-    pub const GAME_TAIL_MAX: i32 = 32;
-    pub const GAME_BODY_MAX: usize = 8;
-    pub const GAME_BODY_REACH: i32 = 2;
-    pub const GAME_FIRE_MAX: i32 = 8;
-    pub const GAME_SPAWN_START_MAX: i32 = 64;
-    pub const GAME_SPAWN_EVERY_MAX: i32 = 100;
-    pub const GAME_KEEP_MAX: i32 = 16;
-    pub const GAME_SPAWN_CELLS_MAX: usize = 64;
-    pub const GAME_POINTS_MAX: i32 = 100;
-    pub const GAME_LIVES_MAX: i32 = 9;
-    pub const GAME_GOAL_MAX: i32 = 999;
-    pub const GAME_MAX_ENTITIES: i32 = 120;
-    pub const GAME_MAX_WHEN: usize = 8;
-    pub const GAME_WHEN_AT_MAX: i32 = 9999;
-    pub const GAME_OPACITY_MIN: f64 = 0.1;
-    pub const GAME_EDGES: [&str; 4] = ["top", "bottom", "left", "right"];
     pub const SHEET_TITLE_MAX: usize = 40;
     pub const SHEET_LABEL_MAX: usize = 40;
     pub const SHEET_MAX_ROWS: usize = 6;
@@ -128,9 +111,6 @@ impl Report {
     }
     pub fn is_valid(&self) -> bool {
         self.errors().next().is_none()
-    }
-    pub(crate) fn error(&mut self, path: impl Into<String>, code: &'static str, message: impl Into<String>) {
-        self.err(path, code, message)
     }
     fn err(&mut self, path: impl Into<String>, code: &'static str, message: impl Into<String>) {
         self.issues.push(Issue { path: path.into(), code, message: message.into(), severity: Severity::Error });
@@ -270,28 +250,16 @@ pub fn validate(spec: &DotSpec) -> Report {
     }
 
     let mut count = 0usize;
-    let mut max_depth = 0usize;
-    visit(spec, &spec.root, "$.root".to_string(), 1, &mut count, &mut max_depth, &mut r);
+    let mut max_depth_seen = 0usize;
+    visit(spec, &spec.root, "$.root".to_string(), 1, &mut count, &mut max_depth_seen, &mut r);
     let max = max_nodes(spec.v);
     if count > max {
         let more = if spec.v < 2 && count <= MAX_NODES_V2 { format!(" DotSpec v2 allows {MAX_NODES_V2}.") } else { String::new() };
         r.err("$.root", "node_count", format!("Too many nodes ({count}); the limit is {max}.{more}"));
     }
-    let games = count_games(&spec.root);
-    if games > MAX_GAMES {
-        r.err("$.root", "games", format!("A widget can have only one game node (found {games})."));
-    }
-    let mut pages = 0usize;
-    spec.root.walk(1, &mut |n, _| {
-        if matches!(n, Node::Html(_)) {
-            pages += 1
-        }
-    });
-    if pages > MAX_HTML {
-        r.err("$.root", "html", format!("A widget can have only one html node (found {pages})."));
-    }
-    if max_depth > MAX_DEPTH {
-        r.err("$.root", "depth", format!("Tree is {max_depth} levels deep; the limit is {MAX_DEPTH}."));
+    let depth_limit = max_depth(spec.v);
+    if max_depth_seen > depth_limit {
+        r.err("$.root", "depth", format!("Tree is {max_depth_seen} levels deep; the limit is {depth_limit}."));
     }
     r
 }
@@ -305,11 +273,6 @@ fn visit(spec: &DotSpec, node: &Node, path: String, depth: usize, count: &mut us
             visit(spec, child, format!("{path}.children[{i}]"), depth + 1, count, max_depth, r);
         }
     }
-}
-
-fn count_games(node: &Node) -> usize {
-    let own = usize::from(matches!(node, Node::Game(_)));
-    own + node.container().map_or(0, |c| c.children.iter().map(count_games).sum())
 }
 
 pub(crate) fn color(r: &mut Report, p: String, v: Option<&str>) {
@@ -452,14 +415,28 @@ fn check_node(spec: &DotSpec, node: &Node, path: &str, r: &mut Report) {
                 if vs.len() as i64 > cells as i64 {
                     r.err(format!("{path}.values"), "values", format!("values has {} entries but the grid has {cells} cells.", vs.len()));
                 }
+                let top = n.colors.as_ref().map_or(1.0, |c| c.len() as f64);
                 for (i, v) in vs.iter().enumerate() {
-                    if !v.is_finite() || *v < 0.0 || *v > 1.0 {
+                    if !v.is_finite() || *v < 0.0 || *v > top {
                         r.err(format!("{path}.values[{i}]"), "range", "Grid values go from 0 to 1.");
+                    } else if n.colors.is_some() && v.fract() != 0.0 {
+                        r.err(format!("{path}.values[{i}]"), "range", "With colors, values are whole numbers.");
                     }
                 }
             }
             if let Some(p) = &n.progress {
                 fraction(spec, &format!("{path}.progress"), p, r);
+            }
+            if let Some(cs) = &n.colors {
+                if cs.is_empty() || cs.len() > GRID_MAX_COLORS {
+                    r.err(format!("{path}.colors"), "grid", format!("A palette has 1 to {GRID_MAX_COLORS} colours."));
+                }
+                for (i, c) in cs.iter().enumerate() {
+                    color(r, format!("{path}.colors[{i}]"), Some(c));
+                }
+                if n.progress.is_some() {
+                    r.err(path, "grid", "A palette needs values, not progress.");
+                }
             }
             range(r, &format!("{path}.cell"), n.cell, CELL.0, CELL.1);
             range(r, &format!("{path}.gap"), n.gap, 0, CELL_GAP_MAX);
@@ -511,25 +488,6 @@ fn check_node(spec: &DotSpec, node: &Node, path: &str, r: &mut Report) {
                 }
             }
         }
-        Node::Game(n) => {
-            range(r, &format!("{path}.cols"), n.cols, GAME_COLS.0, GAME_COLS.1);
-            range(r, &format!("{path}.rows"), n.rows, GAME_ROWS.0, GAME_ROWS.1);
-            range(r, &format!("{path}.cell"), n.cell, CELL.0, CELL.1);
-            range(r, &format!("{path}.gap"), n.gap, 0, CELL_GAP_MAX);
-            range(r, &format!("{path}.speed"), n.speed, GAME_SPEED.0, GAME_SPEED.1);
-            color(r, format!("{path}.color"), Some(&n.color));
-            color(r, format!("{path}.target"), Some(&n.target));
-            color(r, format!("{path}.track"), Some(&n.track));
-            match (&n.kind, &n.rules) {
-                (None, None) => r.err(path, "game", "A game needs kind (snake or shooter) or rules (v3)."),
-                (Some(_), Some(_)) => r.err(path, "game", "Use kind or rules, not both."),
-                _ => {}
-            }
-            if let Some(rules) = &n.rules {
-                crate::games::check(rules, n.cols, n.rows, &format!("{path}.rules"), r);
-            }
-        }
-        Node::Html(n) => crate::html::check(n, path, r),
         Node::Image(n) => {
             if !DATA_KEY.is_match(&n.src) {
                 r.err(
@@ -558,6 +516,7 @@ pub const BLOCKED_SCHEMES: [&str; 16] = [
 ];
 static ANDROID_PACKAGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$").unwrap());
 static IOS_SCHEME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-zA-Z][a-zA-Z0-9+.-]{0,31}$").unwrap());
+static ACTION_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z_][A-Za-z0-9_]{0,31}$").unwrap());
 
 /// v3 tap actions. Same checks and order as checkTap in DotSpecValidator.kt; code "tap".
 pub(crate) fn check_tap(spec: &DotSpec, t: &TapAction, path: &str, r: &mut Report) {
@@ -580,12 +539,32 @@ pub(crate) fn check_tap(spec: &DotSpec, t: &TapAction, path: &str, r: &mut Repor
                 r.err(path, "tap", "text and rows are only for do sheet.");
             }
         }
-        TapKind::Open | TapKind::None => {
+        TapKind::Action => {
+            let ok = t.name.as_deref().is_some_and(|n| ACTION_NAME.is_match(n));
+            if !ok {
+                r.err(format!("{path}.name"), "tap", "do action needs the name of one of the widget's actions: letters, digits and _.");
+            }
+            if let Some(a) = &t.args {
+                if a.len() > ACTION_ARGS_MAX {
+                    r.err(format!("{path}.args"), "tap", format!("Action args are at most {ACTION_ARGS_MAX} characters."));
+                }
+                if !matches!(serde_json::from_str::<serde_json::Value>(a), Ok(serde_json::Value::Object(_))) {
+                    r.err(format!("{path}.args"), "tap", "Action args are a JSON object, like {\"i\": 3}.");
+                }
+            }
             if t.title.is_some() || sheet_fields || app_fields {
+                r.err(path, "tap", "do action takes only name and args.");
+            }
+        }
+        TapKind::Open | TapKind::None => {
+            if t.title.is_some() || sheet_fields || app_fields || t.name.is_some() || t.args.is_some() {
                 let k = if t.kind == TapKind::Open { "open" } else { "none" };
                 r.err(path, "tap", format!("do {k} takes no other fields."));
             }
         }
+    }
+    if t.kind != TapKind::Action && (t.name.is_some() || t.args.is_some()) {
+        r.err(path, "tap", "name and args are only for do action.");
     }
     if let Some(s) = &t.title {
         text(r, &format!("{path}.title"), s, SHEET_TITLE_MAX);

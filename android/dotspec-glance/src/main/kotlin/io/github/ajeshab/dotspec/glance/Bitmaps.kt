@@ -13,8 +13,6 @@ import io.github.ajeshab.dotspec.ChartNode
 import io.github.ajeshab.dotspec.ClockNode
 import io.github.ajeshab.dotspec.DotMatrixFont
 import io.github.ajeshab.dotspec.DotMatrixNode
-import io.github.ajeshab.dotspec.GameNode
-import io.github.ajeshab.dotspec.Games
 import io.github.ajeshab.dotspec.Geometry
 import io.github.ajeshab.dotspec.GridNode
 import io.github.ajeshab.dotspec.ImageFit
@@ -163,56 +161,26 @@ internal object Bitmaps {
     }
 
     /** A grid of dots or squares; [levels] row by row, 0 draws the track. */
-    fun grid(node: GridNode, levels: List<Float>, main: Int, track: Int, density: Float): Bitmap {
+    /**
+     * A grid of dots or squares. With [palette] (a board), cell n is drawn in palette[n - 1] and
+     * 0 in [track]; without it, each cell's level fades [main].
+     */
+    fun grid(node: GridNode, levels: List<Float>, main: Int, track: Int, density: Float, palette: List<Int>? = null): Bitmap {
         val (wDp, hDp) = Geometry.gridSize(node)
         val bmp = blank(px(wDp, density), px(hDp, density))
         val canvas = Canvas(bmp)
         val side = node.cell * density
         val step = (node.cell + node.gap) * density
-        for (r in 0 until node.rows) for (c in 0 until node.cols) {
-            val level = levels[r * node.cols + c]
-            val paint = fill(if (level > 0f) withAlpha(main, Geometry.cellAlpha(level)) else track)
-            cell(canvas, node.shape, c * step, r * step, side, side / 4, paint)
-        }
-        return bmp
-    }
-
-    /**
-     * A game board: [cells] row by row from Games.paint, where n draws sprites[n - 1] (a colour
-     * and a cell shape) and 0 draws the track.
-     */
-    fun game(node: GameNode, cells: IntArray, sprites: List<Pair<Int, CellShape>>, track: Int, density: Float): Bitmap {
-        val (wDp, hDp) = Games.boardSize(node)
-        val bmp = blank(px(wDp, density), px(hDp, density))
-        val canvas = Canvas(bmp)
-        val side = node.cell * density
-        val step = (node.cell + node.gap) * density
-        val paints = sprites.map { fill(it.first) to it.second }
+        val indices = if (palette != null) Geometry.gridColors(node) else null
+        val paints = palette?.map { fill(it) }
         val empty = fill(track)
         for (r in 0 until node.rows) for (c in 0 until node.cols) {
-            val (paint, shape) = paints.getOrNull(cells.getOrElse(r * node.cols + c) { 0 } - 1) ?: (empty to node.shape)
-            cell(canvas, shape, c * step, r * step, side, side / 4, paint)
-        }
-        return bmp
-    }
-
-    /** A v2 game board ([cells] row by row, from Games.cells). */
-    fun game(node: GameNode, cells: IntArray, main: Int, target: Int, track: Int, density: Float): Bitmap {
-        val (wDp, hDp) = Games.boardSize(node)
-        val bmp = blank(px(wDp, density), px(hDp, density))
-        val canvas = Canvas(bmp)
-        val side = node.cell * density
-        val step = (node.cell + node.gap) * density
-        val head = fill(main)
-        val body = fill(withAlpha(main, 0.6f))
-        val food = fill(target)
-        val empty = fill(track)
-        for (r in 0 until node.rows) for (c in 0 until node.cols) {
-            val paint = when (cells.getOrElse(r * node.cols + c) { io.github.ajeshab.dotspec.GameCellKind.EMPTY }) {
-                io.github.ajeshab.dotspec.GameCellKind.HEAD, io.github.ajeshab.dotspec.GameCellKind.SHOT -> head
-                io.github.ajeshab.dotspec.GameCellKind.BODY -> body
-                io.github.ajeshab.dotspec.GameCellKind.TARGET -> food
-                else -> empty
+            val i = r * node.cols + c
+            val paint = if (paints != null && indices != null) {
+                if (indices[i] > 0) paints[indices[i] - 1] else empty
+            } else {
+                val level = levels[i]
+                if (level > 0f) fill(withAlpha(main, Geometry.cellAlpha(level))) else empty
             }
             cell(canvas, node.shape, c * step, r * step, side, side / 4, paint)
         }

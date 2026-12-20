@@ -1,20 +1,23 @@
-//! DotSpec (v1, v2 and v3) for Rust: strict parsing, validation, auto-fix, the binding table,
-//! checked edits (`edit`), the html sandbox rules (`html`) and the platform report (`support`).
+//! DotSpec for Rust, the server side of the engine. Widgets are JavaScript (see `js/dotspec.js`);
+//! their render(ctx) produces the small view tree this crate parses and validates.
 //!
-//! Use it on a server to check specs before you store or serve them. The Kotlin module
-//! `kotlin/dotspec-core` is the reference implementation; this crate passes the same
-//! `samples/` and `conformance/invalid.json` files (see `tests/conformance.rs`).
+//! - `validate*`: strict parsing and validation of a drawn tree (versions 1 to 3).
+//! - `js` (feature `js`, on by default): runs a widget's source in QuickJS, reads what it says
+//!   about itself, draws every size with sample data and validates each tree, so a server can
+//!   check a widget before it stores or serves it. It also converts old JSON widgets to
+//!   JavaScript.
+//!
+//! The Kotlin module `kotlin/dotspec-core` is the reference implementation; this crate passes
+//! the same `conformance/invalid.json` (see `tests/conformance.rs`).
 //!
 //! ```
 //! let report = dotspec::validate_json(r#"{"v":1,"size":"small","root":{"type":"text","value":"{{time.hm}}"}}"#);
 //! assert!(report.is_valid());
 //! ```
 
-pub mod autofix;
 pub mod bindings;
-pub mod edit;
-mod games;
-pub mod html;
+#[cfg(feature = "js")]
+pub mod js;
 pub mod model;
 pub mod support;
 pub mod validate;

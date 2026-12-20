@@ -23,7 +23,7 @@ android {
 
     buildFeatures { compose = true }
 
-    // The repo's sample specs ship as assets (NN-size-name.json at the asset root).
+    // The repo's JavaScript samples ship as assets (NN-size-name.js at the asset root).
     sourceSets.getByName("main").assets.srcDir(rootProject.file("samples"))
 }
 

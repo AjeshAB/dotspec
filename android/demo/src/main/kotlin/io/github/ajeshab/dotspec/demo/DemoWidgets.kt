@@ -1,5 +1,6 @@
 package io.github.ajeshab.dotspec.demo
 
+import android.app.Application
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.glance.GlanceId
@@ -10,39 +11,33 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
-import io.github.ajeshab.dotspec.DeviceSnapshot
-import io.github.ajeshab.dotspec.DotSpec
-import io.github.ajeshab.dotspec.QuoteSnapshot
-import io.github.ajeshab.dotspec.WeatherSnapshot
 import io.github.ajeshab.dotspec.WidgetSize
-import io.github.ajeshab.dotspec.glance.AndroidDevice
-import io.github.ajeshab.dotspec.glance.DotSpecAppWidget
+import io.github.ajeshab.dotspec.glance.JsAppWidget
+import io.github.ajeshab.dotspec.glance.JsWidgetRecord
+import io.github.ajeshab.dotspec.glance.JsWidgetStore
+import io.github.ajeshab.dotspec.glance.JsWidgets
+import io.github.ajeshab.dotspec.js.WidgetQuote
+import io.github.ajeshab.dotspec.js.WidgetWeather
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+
+class DemoApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        JsWidgets.install(this, DemoStore, listOf(SmallWidget(), MediumWidget(), LargeWidget()))
+    }
+}
 
 /**
- * Shows the bundled samples of one size. Each placed widget remembers which sample it is on,
- * and a tap moves it to the next one.
+ * Shows the bundled samples of one size. Each placed widget remembers which sample it is on;
+ * a tap outside the widget's own buttons moves it to the next one.
  */
-abstract class DemoWidget(private val size: WidgetSize) : DotSpecAppWidget() {
-
-    override suspend fun loadSpec(context: Context, id: GlanceId): DotSpec? {
-        val samples = Samples.forSize(context, size)
-        if (samples.isEmpty()) return null
-        return samples[Positions.get(context, key(context, id)) % samples.size].spec
-    }
-
-    // The demo has no weather service, so it shows fixed sample values.
-    override suspend fun device(context: Context): DeviceSnapshot = AndroidDevice.snapshot(
-        context,
-        weather = WeatherSnapshot(tempC = 27, highC = 31, lowC = 24, condition = "Partly cloudy", icon = "cloud", place = "Demo city"),
-        quote = QuoteSnapshot(text = "Small steps every day.", author = "DotSpec demo"),
-    )
+abstract class DemoWidget(size: WidgetSize) : JsAppWidget() {
+    override val fixedSize: WidgetSize = size
 
     override suspend fun image(context: Context, key: String): Bitmap = DemoPhoto.bitmap
 
     override fun onClick(context: Context, id: GlanceId): Action = actionRunCallback<NextSample>()
-
-    fun key(context: Context, id: GlanceId): String =
-        "${size.name}-${GlanceAppWidgetManager(context).getAppWidgetId(id)}"
 }
 
 class SmallWidget : DemoWidget(WidgetSize.SMALL)
@@ -53,24 +48,49 @@ class SmallReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: 
 class MediumReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = MediumWidget() }
 class LargeReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = LargeWidget() }
 
+/** Which sample each placed widget shows, and each sample's state. */
+object DemoStore : JsWidgetStore {
+    private fun prefs(context: Context) = context.getSharedPreferences("dotspec_demo", Context.MODE_PRIVATE)
+
+    fun sizeOf(context: Context, appWidgetId: Int): WidgetSize? {
+        val manager = android.appwidget.AppWidgetManager.getInstance(context)
+        val provider = manager.getAppWidgetInfo(appWidgetId)?.provider?.className ?: return null
+        return when (provider) {
+            SmallReceiver::class.java.name -> WidgetSize.SMALL
+            MediumReceiver::class.java.name -> WidgetSize.MEDIUM
+            LargeReceiver::class.java.name -> WidgetSize.LARGE
+            else -> null
+        }
+    }
+
+    fun next(context: Context, appWidgetId: Int) {
+        prefs(context).edit().putInt("pos_$appWidgetId", prefs(context).getInt("pos_$appWidgetId", 0) + 1).apply()
+    }
+
+    override suspend fun widgetFor(context: Context, appWidgetId: Int): JsWidgetRecord? {
+        val size = sizeOf(context, appWidgetId) ?: return null
+        val samples = Samples.forSize(context, size)
+        if (samples.isEmpty()) return null
+        val sample = samples[prefs(context).getInt("pos_$appWidgetId", 0) % samples.size]
+        val state = prefs(context).getString("state_${appWidgetId}_${sample.file}", null)?.let { Json.parseToJsonElement(it) }
+        return JsWidgetRecord(key = sample.file, source = sample.source, state = state)
+    }
+
+    override suspend fun saveState(context: Context, appWidgetId: Int, key: String, state: JsonElement) {
+        prefs(context).edit().putString("state_${appWidgetId}_$key", state.toString()).apply()
+    }
+
+    // The demo has no weather service, so it shows fixed sample values.
+    override suspend fun weather(context: Context) = WidgetWeather(27, 31, 24, "Partly cloudy", "cloud", "Demo city")
+    override suspend fun quote(context: Context) = WidgetQuote("Small steps every day.", "DotSpec demo")
+}
+
 /** Moves the tapped widget to its next sample. */
 class NextSample : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        val manager = GlanceAppWidgetManager(context)
-        for (widget in listOf(SmallWidget(), MediumWidget(), LargeWidget())) {
-            if (glanceId in manager.getGlanceIds(widget.javaClass)) {
-                val key = widget.key(context, glanceId)
-                Positions.set(context, key, Positions.get(context, key) + 1)
-                widget.update(context, glanceId)
-                return
-            }
-        }
+        val id = GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
+        DemoStore.next(context, id)
+        JsWidgets.render(context, id)
+        JsWidgets.update(context, id)
     }
-}
-
-/** Which sample each placed widget shows. */
-private object Positions {
-    private fun prefs(context: Context) = context.getSharedPreferences("dotspec_demo_positions", Context.MODE_PRIVATE)
-    fun get(context: Context, key: String): Int = prefs(context).getInt(key, 0)
-    fun set(context: Context, key: String, value: Int) = prefs(context).edit().putInt(key, value).apply()
 }
