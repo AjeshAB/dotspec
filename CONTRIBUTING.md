@@ -4,9 +4,9 @@ Thanks for helping. Bug reports, new samples, renderer fixes and ports are all w
 
 ## Before you start
 
-- For a bug, open an issue with the spec JSON, the platform and what you expected to see.
-- For a change to the format (a new node, field, binding, icon or font), open an issue first.
-  v1 is frozen, so format changes are collected for the next version (see SPEC.md).
+- For a bug, open an issue with the widget's JavaScript, the platform and what you expected to see.
+- For a change to the API or the tree (a new function, node, field, icon or font), open an
+  issue first. Tree versions are frozen once released (see TREE.md).
 
 ## Making a change
 
@@ -15,12 +15,13 @@ Thanks for helping. Bug reports, new samples, renderer fixes and ports are all w
    Swift and Rust validators must agree with it.
 3. Add or update a case in `conformance/` that shows the behaviour, and a sample in `samples/`
    if it is something people will draw.
-4. If you changed the Kotlin model, run `./gradlew :dotspec-core:generateJsonSchema` and commit
-   the updated schema.
+4. If you changed `js/dotspec.js` or `js/legacy.js`, run `node js/build.mjs` and commit the
+   copies it writes into Kotlin and Swift.
 5. Run the tests you can:
 
    ```sh
-   ./gradlew :dotspec-core:jvmTest
+   node js/check.mjs samples
+   ./gradlew :dotspec-core:jvmTest :dotspec-quickjs:jvmTest
    (cd rust && cargo test)
    swift test                 # on macOS
    ./gradlew :dotspec-compose:desktopTest
