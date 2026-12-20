@@ -130,7 +130,8 @@ fun JsWidgetPreview(
         spec = shown, device = device, modifier = modifier, cellDp = cellDp, images = images,
         interactive = interactive,
         onTap = { t ->
-            if (t.kind == TapKind.ACTION && t.name != null) scope.launch { run(t.name to t.args) }
+            val name = t.name
+            if (t.kind == TapKind.ACTION && name != null) scope.launch { run(name to t.args) }
             else onTap?.invoke(t)
         },
     )
