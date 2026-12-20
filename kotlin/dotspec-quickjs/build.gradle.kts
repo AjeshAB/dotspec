@@ -29,8 +29,8 @@ kotlin {
             publishLibraryVariants("release")
         }
     }
-    iosArm64()
-    iosSimulatorArm64()
+    // No iOS targets: iPhone apps run widgets in JavaScriptCore (DotSpecKit's JSWidgetSession),
+    // and quickjs-kt's iOS klibs don't resolve with this Kotlin version.
 
     sourceSets {
         commonMain.dependencies {

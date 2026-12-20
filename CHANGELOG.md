@@ -11,7 +11,7 @@ Widgets are JavaScript now. This replaces the JSON widget format.
   hosts, and `timeline`.
 - Phone data through `uses`: battery, storage, memory, network, power, device, and on Android
   ringer mode, next alarm and Do Not Disturb.
-- Engines: QuickJS (`dotspec-quickjs`, Kotlin Multiplatform) with memory, stack and time
+- Engines: QuickJS (`dotspec-quickjs`, JVM and Android) with memory, stack and time
   limits and cached bytecode; JavaScriptCore on iOS (`JSWidgetSession`); QuickJS in Rust
   (`dotspec::js`) to check widgets on servers.
 - Android: `JsAppWidget` and `JsWidgets` cache trees per size, run buttons through

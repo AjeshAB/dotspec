@@ -42,7 +42,7 @@ widget, a Bitcoin price that fetches, and turn-based games (snake, tic-tac-toe, 
 | --- | --- |
 | `js` | The runtime (`dotspec.js`), the JSON-to-JavaScript converter (`legacy.js`), and Node tools: `check.mjs` (check widgets), `from-json.mjs` (convert old JSON widgets), `build.mjs` (copy the runtime into Kotlin and Swift). |
 | `kotlin/dotspec-core` | Kotlin Multiplatform (JVM, Android, iOS): the widget runtime API (`WidgetRuntime`, `WidgetSession`, `SystemInfo`), the tree model, validator and binding resolver. |
-| `kotlin/dotspec-quickjs` | The QuickJS engine for `dotspec-core` (JVM, Android, iOS), with memory, stack and time limits and cached bytecode. |
+| `kotlin/dotspec-quickjs` | The QuickJS engine for `dotspec-core` (JVM and Android), with memory, stack and time limits and cached bytecode. |
 | `kotlin/dotspec-compose` | Compose Multiplatform renderer; `JsWidgetPreview` runs a widget live in an app. |
 | `android/dotspec-glance` | Android home screens: `JsAppWidget`, `JsWidgets` (tree cache, refresh, timeline alarms, button actions) and `AndroidSystemInfo`. |
 | `ios/DotSpecKit` | Swift package `DotSpecKit`: `JSWidgetSession` on JavaScriptCore, `IOSSystemInfo`, `JSWidgetView` for apps, `JSHomeWidget` for WidgetKit timelines and buttons, plus the tree model, validator and `DotSpecView`. The manifest is `Package.swift` at the repo root. |

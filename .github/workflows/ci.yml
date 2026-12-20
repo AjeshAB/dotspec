@@ -100,7 +100,7 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
       - name: Compile the Kotlin iOS targets
-        run: ./gradlew :dotspec-core:compileKotlinIosSimulatorArm64 :dotspec-quickjs:compileKotlinIosSimulatorArm64 :dotspec-compose:compileKotlinIosSimulatorArm64 --stacktrace
+        run: ./gradlew :dotspec-core:compileKotlinIosSimulatorArm64 :dotspec-compose:compileKotlinIosSimulatorArm64 --stacktrace
       - name: Build the iOS demo app and widget
         run: |
           brew install xcodegen
