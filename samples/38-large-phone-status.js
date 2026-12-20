@@ -27,7 +27,7 @@ widget({
     const rows = [];
     if (b) rows.push(line(b.charging ? "bolt" : "battery", "Battery", b.level + "%" + (b.charging ? " charging" : ""), b.fraction, b.level <= 15 ? "#EF4444" : "accent"));
     if (st) rows.push(line("home", "Storage", (st.freeBytes / GB).toFixed(1) + " GB free", st.usedFraction, "#38BDF8"));
-    if (mem && ctx.params.showMemory && mem.usedFraction !== null) rows.push(line("sparkle", "Memory", Math.round(mem.usedFraction * 100) + "% used", mem.usedFraction, "#A78BFA"));
+    if (mem && ctx.params.showMemory && typeof mem.usedFraction === "number") rows.push(line("sparkle", "Memory", Math.round(mem.usedFraction * 100) + "% used", mem.usedFraction, "#A78BFA"));
     if (ctx.size === "large" || rows.length < 3) {
       const kind = net ? (net.connected ? (net.type === "wifi" ? "Wi-Fi" : net.type === "cellular" ? "Mobile data" : net.type) : "Offline") : "Unknown";
       rows.push(line("wifi", "Network", kind + (net && net.metered ? ", metered" : ""), null, "accent"));
