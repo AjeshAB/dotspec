@@ -304,6 +304,7 @@
     if (rootTap) {
       // The widget's own tap goes on its root.
       if (/^(Column|Row|Box)\(\n/.test(body)) body = body.replace(/^(Column|Row|Box)\(\n/, function (m) { return m + "      Modifier.clickable(" + rootTap + "),\n"; });
+      else body = "Box(Modifier.fillMaxSize().clickable(" + rootTap + "),\n      " + body + ")";
     }
     var t = spec.theme || {};
     var theme = props(t, ["bg", "fg", "accent", "muted", "font", "radius", "pill"]);

@@ -15,7 +15,7 @@ Where they run:
 - Kotlin: `kotlin/dotspec-core/src/jvmTest` (`ConformanceTest`, `ResolveConformanceTest`) and `kotlin/dotspec-quickjs/src/jvmTest` (`JsWidgetsTest`)
 - Swift: `ios/DotSpecKit/Tests/DotSpecKitTests` (`ConformanceTests`, `ResolveConformanceTests`, `JSWidgetTests`)
 - Rust: `rust/tests/conformance.rs` (samples, legacy conversions and `invalid.json`)
-- Node: `js/check.mjs samples` in CI
+- Node: `js/check.mjs samples/*.js` in CI
 
 When you fix a disagreement between implementations or add to the format, add a case here
 first, then make every implementation pass it.

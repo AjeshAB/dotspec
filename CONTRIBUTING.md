@@ -20,7 +20,7 @@ Thanks for helping. Bug reports, new samples, renderer fixes and ports are all w
 5. Run the tests you can:
 
    ```sh
-   node js/check.mjs samples
+   node js/check.mjs samples/*.js
    ./gradlew :dotspec-core:jvmTest :dotspec-quickjs:jvmTest
    (cd rust && cargo test)
    swift test                 # on macOS
