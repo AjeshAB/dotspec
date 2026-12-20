@@ -11,9 +11,15 @@ public enum Limits {
     public static let v2 = 2
     public static let v3 = 3
     public static let maxDepth = 6
+    public static let maxDepthV3 = 8
     public static let maxNodes = 30
     public static let maxNodesV2 = 40
-    public static func maxNodes(_ v: Int) -> Int { v >= 2 ? maxNodesV2 : maxNodes }
+    public static let maxNodesV3 = 80
+    public static func maxNodes(_ v: Int) -> Int { v >= 3 ? maxNodesV3 : (v >= 2 ? maxNodesV2 : maxNodes) }
+    public static func maxDepth(_ v: Int) -> Int { v >= 3 ? maxDepthV3 : maxDepth }
+    public static let gridMaxColors = 8
+    public static let actionName = "^[A-Za-z_][A-Za-z0-9_]{0,31}$"
+    public static let actionArgsMax = 256
     public static let maxChildren = 10
     public static let maxDataSources = 4
     public static let paddingMax = 32
@@ -51,44 +57,12 @@ public enum Limits {
     public static let dotGapMax = 6
     public static let clock = 32...240
     public static let blurMax = 24
-    public static let gameCols = 6...24
-    public static let gameRows = 5...16
-    public static let gameSpeed = 1...10
-    public static let maxGames = 1
     // v3
-    public static let htmlMax = 16_000
-    public static let cssMax = 8_000
-    public static let jsMax = 16_000
-    public static let maxHtml = 1
-    public static let gameMaxThings = 8
-    public static let gameMaxSpawns = 8
-    public static let gameMaxHits = 16
-    public static let gameActionsMax = 6
-    public static let gameEveryMax = 10
-    public static let gameJumpMax = 4
-    public static let gameTailMax = 32
-    public static let gameBodyMax = 8
-    public static let gameBodyReach = 2
-    public static let gameFireMax = 8
-    public static let gameSpawnStartMax = 64
-    public static let gameSpawnEveryMax = 100
-    public static let gameKeepMax = 16
-    public static let gameSpawnCellsMax = 64
-    public static let gamePointsMax = 100
-    public static let gameLivesMax = 9
-    public static let gameGoalMax = 999
-    public static let gameMaxEntities = 120
-    public static let gameMaxWhen = 8
-    public static let gameWhenAtMax = 9999
-    public static let gameOpacityMin = 0.1
-    public static let gameEdges = ["top", "bottom", "left", "right"]
     public static let sheetTitleMax = 40
     public static let sheetLabelMax = 40
     public static let sheetMaxRows = 6
     public static let androidPackage = "^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$"
     public static let iosScheme = "^[a-zA-Z][a-zA-Z0-9+.-]{0,31}$"
-    /// Height of a game's score and button row.
-    public static let gameControlsHeight = 28
 }
 
 public struct DotSpec: Decodable, Sendable {
@@ -207,7 +181,6 @@ public enum ChartKind: String, Decodable, Sendable { case bar, line, area }
 public enum CellShape: String, Decodable, Sendable { case dot, square }
 public enum TickKind: String, Decodable, Sendable { case none, hours, minutes }
 public enum ImageFit: String, Decodable, Sendable { case cover, contain }
-public enum GameKind: String, Codable, Sendable { case snake, shooter }
 
 /// v2 linear gradient. angle uses CSS rules: 0 runs bottom to top, 90 left to right, 180 top to bottom.
 public struct Gradient: Decodable, Sendable {
@@ -281,9 +254,7 @@ public indirect enum Node: Decodable, Sendable {
     case grid(GridNode)
     case dotmatrix(DotMatrixNode)
     case clock(ClockNode)
-    case game(GameNode)
     case image(ImageNode)
-    case html(HtmlNode)
 
     enum Tag: String, CodingKey { case type }
     public init(from decoder: Decoder) throws {
@@ -301,9 +272,7 @@ public indirect enum Node: Decodable, Sendable {
         case "grid": self = .grid(try GridNode(from: decoder))
         case "dotmatrix": self = .dotmatrix(try DotMatrixNode(from: decoder))
         case "clock": self = .clock(try ClockNode(from: decoder))
-        case "game": self = .game(try GameNode(from: decoder))
         case "image": self = .image(try ImageNode(from: decoder))
-        case "html": self = .html(try HtmlNode(from: decoder))
         default: throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Unknown node type \"\(type)\""))
         }
     }
@@ -324,9 +293,7 @@ public indirect enum Node: Decodable, Sendable {
         case .grid(let n): n.grow
         case .dotmatrix(let n): n.grow
         case .clock(let n): n.grow
-        case .game(let n): n.grow
         case .image(let n): n.grow
-        case .html(let n): n.grow
         }
     }
 
@@ -342,9 +309,7 @@ public indirect enum Node: Decodable, Sendable {
         case .grid(let n): n.fill
         case .dotmatrix(let n): n.fill
         case .clock(let n): n.fill
-        case .game(let n): n.fill
         case .image(let n): n.fill
-        case .html(let n): n.fill
         }
     }
 
@@ -592,9 +557,11 @@ public struct GridNode: Decodable, Sendable {
     public var shape: CellShape = .dot
     public var color = "accent"
     public var track = "muted"
+    /// v3: a palette for boards; values are then whole numbers, 0 empty, k colors[k - 1].
+    public var colors: [String]?
     public var grow = false
     public var fill = false
-    enum CodingKeys: String, CodingKey, CaseIterable { case type, rows, cols, values, progress, cell, gap, shape, color, track, grow, fill }
+    enum CodingKeys: String, CodingKey, CaseIterable { case type, rows, cols, values, progress, cell, gap, shape, color, track, colors, grow, fill }
     public init(from decoder: Decoder) throws {
         try checkKeys(decoder, CodingKeys.self)
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -607,6 +574,7 @@ public struct GridNode: Decodable, Sendable {
         shape = try c.decodeIfPresent(CellShape.self, forKey: .shape) ?? .dot
         color = try c.decodeIfPresent(String.self, forKey: .color) ?? "accent"
         track = try c.decodeIfPresent(String.self, forKey: .track) ?? "muted"
+        colors = try c.decodeIfPresent([String].self, forKey: .colors)
         grow = try c.decodeIfPresent(Bool.self, forKey: .grow) ?? false
         fill = try c.decodeIfPresent(Bool.self, forKey: .fill) ?? false
     }
@@ -657,44 +625,6 @@ public struct ClockNode: Decodable, Sendable {
         ticks = try c.decodeIfPresent(TickKind.self, forKey: .ticks) ?? .hours
         tickColor = try c.decodeIfPresent(String.self, forKey: .tickColor) ?? "muted"
         zone = try c.decodeIfPresent(String.self, forKey: .zone)
-        grow = try c.decodeIfPresent(Bool.self, forKey: .grow) ?? false
-        fill = try c.decodeIfPresent(Bool.self, forKey: .fill) ?? false
-    }
-}
-
-/// v2: a small game on a dot board: a built-in kind (snake or shooter), or in v3 a whole game
-/// described by rules. See Games.swift and GameEngine.swift.
-public struct GameNode: Decodable, Sendable {
-    public var kind: GameKind?
-    public var rules: GameRules?
-    public var cols = 12
-    public var rows = 8
-    public var cell = 6
-    public var gap = 2
-    public var shape: CellShape = .dot
-    public var color = "accent"
-    public var target = "fg"
-    public var track = "muted"
-    public var speed = 5
-    public var controls = true
-    public var grow = false
-    public var fill = false
-    enum CodingKeys: String, CodingKey, CaseIterable { case type, kind, rules, cols, rows, cell, gap, shape, color, target, track, speed, controls, grow, fill }
-    public init(from decoder: Decoder) throws {
-        try checkKeys(decoder, CodingKeys.self)
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        kind = try c.decodeIfPresent(GameKind.self, forKey: .kind)
-        rules = try c.decodeIfPresent(GameRules.self, forKey: .rules)
-        cols = try c.decodeIfPresent(Int.self, forKey: .cols) ?? 12
-        rows = try c.decodeIfPresent(Int.self, forKey: .rows) ?? 8
-        cell = try c.decodeIfPresent(Int.self, forKey: .cell) ?? 6
-        gap = try c.decodeIfPresent(Int.self, forKey: .gap) ?? 2
-        shape = try c.decodeIfPresent(CellShape.self, forKey: .shape) ?? .dot
-        color = try c.decodeIfPresent(String.self, forKey: .color) ?? "accent"
-        target = try c.decodeIfPresent(String.self, forKey: .target) ?? "fg"
-        track = try c.decodeIfPresent(String.self, forKey: .track) ?? "muted"
-        speed = try c.decodeIfPresent(Int.self, forKey: .speed) ?? 5
-        controls = try c.decodeIfPresent(Bool.self, forKey: .controls) ?? true
         grow = try c.decodeIfPresent(Bool.self, forKey: .grow) ?? false
         fill = try c.decodeIfPresent(Bool.self, forKey: .fill) ?? false
     }

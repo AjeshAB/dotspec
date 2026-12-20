@@ -8,36 +8,46 @@ struct DotSpecDemoApp: App {
     }
 }
 
-/// Every bundled sample, drawn with DotSpecView at its real widget size.
+/// Every bundled JavaScript sample, running live at its real widget size: buttons work and games
+/// tick while they are on screen.
 struct GalleryView: View {
-    private let entries = SpecCatalog.bundled(folder: "samples")
+    private let files = JSWidgetCatalog.bundled(folder: "samples")
 
     var body: some View {
         NavigationStack {
-            TimelineView(.everyMinute) { context in
-                let device = DeviceSnapshot.current(at: context.date, weather: .demo, quote: .demo)
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 24) {
-                        Text("Add the DotSpec widget to your Home Screen, then long-press it and choose Edit Widget to pick a design.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                        ForEach(entries) { entry in
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text(entry.title).font(.headline)
-                                DotSpecView(spec: entry.spec, device: device, drawsBackground: true)
-                                    .frame(width: width(entry.spec.size), height: height(entry.spec.size))
-                                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                            }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 24) {
+                    Text("Add the DotSpec widget to your Home Screen, then long-press it and choose Edit Widget to pick a design.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    ForEach(files) { file in
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(file.title).font(.headline)
+                            LiveSample(file: file)
                         }
                     }
-                    .padding()
                 }
+                .padding()
             }
             .navigationTitle("DotSpec")
         }
     }
+}
 
-    // Roughly the iPhone 15 widget sizes in points.
-    private func width(_ size: WidgetSize) -> CGFloat { size == .small ? 170 : 364 }
-    private func height(_ size: WidgetSize) -> CGFloat { size == .large ? 382 : 170 }
+/// One sample with its own JavaScript context, made when it scrolls into view.
+struct LiveSample: View {
+    let file: JSWidgetFile
+    @StateObject private var model: JSWidgetModel
+
+    init(file: JSWidgetFile) {
+        self.file = file
+        _model = StateObject(wrappedValue: JSWidgetModel(source: file.source, size: file.size ?? .small))
+    }
+
+    var body: some View {
+        let size = file.size ?? .small
+        JSWidgetView(model: model)
+            .frame(width: size == .small ? 170 : 364, height: size == .large ? 382 : 170)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
 }

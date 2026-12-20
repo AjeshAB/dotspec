@@ -107,13 +107,8 @@ public enum DotSpecValidator {
             let more = spec.v < 2 && count <= Limits.maxNodesV2 ? " DotSpec v2 allows \(Limits.maxNodesV2)." : ""
             err("$.root", "node_count", "Too many nodes (\(count)); the limit is \(maxNodes).\(more)")
         }
-        var games = 0
-        spec.root.walk { node, _ in if case .game = node { games += 1 } }
-        if games > Limits.maxGames { err("$.root", "games", "A widget can have only one game node (found \(games)).") }
-        var pages = 0
-        spec.root.walk { node, _ in if case .html = node { pages += 1 } }
-        if pages > Limits.maxHtml { err("$.root", "html", "A widget can have only one html node (found \(pages)).") }
-        if maxDepth > Limits.maxDepth { err("$.root", "depth", "Tree is \(maxDepth) levels deep; the limit is \(Limits.maxDepth).") }
+        let depthLimit = Limits.maxDepth(spec.v)
+        if maxDepth > depthLimit { err("$.root", "depth", "Tree is \(maxDepth) levels deep; the limit is \(depthLimit).") }
         return ValidationResult(issues: issues)
     }
 
@@ -210,11 +205,22 @@ public enum DotSpecValidator {
             if n.values != nil, n.progress != nil { err(path, "grid", "Use values or progress, not both.") }
             if let vs = n.values {
                 if vs.count > cells { err("\(path).values", "values", "values has \(vs.count) entries but the grid has \(cells) cells.") }
-                for (i, v) in vs.enumerated() where !v.isFinite || v < 0 || v > 1 {
+                let top = Double(n.colors?.count ?? 1)
+                for (i, v) in vs.enumerated() where !v.isFinite || v < 0 || v > top {
                     err("\(path).values[\(i)]", "range", "Grid values go from 0 to 1.")
+                }
+                if n.colors != nil {
+                    for (i, v) in vs.enumerated() where v.isFinite && v.rounded() != v {
+                        err("\(path).values[\(i)]", "range", "With colors, values are whole numbers.")
+                    }
                 }
             }
             if let p = n.progress { fraction(spec, "\(path).progress", p, &issues) }
+            if let cs = n.colors {
+                if cs.isEmpty || cs.count > Limits.gridMaxColors { err("\(path).colors", "grid", "A palette has 1 to \(Limits.gridMaxColors) colours.") }
+                for (i, c) in cs.enumerated() { color("\(path).colors[\(i)]", c) }
+                if n.progress != nil { err(path, "grid", "A palette needs values, not progress.") }
+            }
             range(&issues, "\(path).cell", n.cell, Limits.cell)
             range(&issues, "\(path).gap", n.gap, 0...Limits.cellGapMax)
             color("\(path).color", n.color)
@@ -249,23 +255,6 @@ public enum DotSpecValidator {
                     err("\(path).zone", "zone", "zone must name a clock data source, e.g. {\"dubai\": {\"source\": \"clock\", \"tz\": \"Asia/Dubai\"}}.")
                 }
             }
-        case .game(let n):
-            range(&issues, "\(path).cols", n.cols, Limits.gameCols)
-            range(&issues, "\(path).rows", n.rows, Limits.gameRows)
-            range(&issues, "\(path).cell", n.cell, Limits.cell)
-            range(&issues, "\(path).gap", n.gap, 0...Limits.cellGapMax)
-            range(&issues, "\(path).speed", n.speed, Limits.gameSpeed)
-            color("\(path).color", n.color)
-            color("\(path).target", n.target)
-            color("\(path).track", n.track)
-            switch (n.kind, n.rules) {
-            case (nil, nil): err(path, "game", "A game needs kind (snake or shooter) or rules (v3).")
-            case (.some, .some): err(path, "game", "Use kind or rules, not both.")
-            default: break
-            }
-            if let rules = n.rules { checkRules(rules, n.cols, n.rows, "\(path).rules", &issues) }
-        case .html(let n):
-            checkHtml(n, path, &issues)
         case .image(let n):
             if !matches(dataKey, n.src) {
                 err("\(path).src", "image_src", "src is a key the app supplies a picture for: lowercase letters, digits and _, up to 16 chars. Links are not allowed.")
