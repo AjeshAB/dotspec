@@ -42,6 +42,8 @@ gradle.extra["androidSdkFound"] = androidSdkFound
 
 include(":dotspec-core")
 project(":dotspec-core").projectDir = file("kotlin/dotspec-core")
+include(":dotspec-quickjs")
+project(":dotspec-quickjs").projectDir = file("kotlin/dotspec-quickjs")
 include(":dotspec-compose")
 project(":dotspec-compose").projectDir = file("kotlin/dotspec-compose")
 

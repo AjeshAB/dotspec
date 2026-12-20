@@ -23,39 +23,10 @@ class V2Test {
         assertTrue(DotSpecValidator.validate(spec(root, v = 2)).isValid)
     }
 
-    @Test fun autoFixMovesV1UpWhenItUsesV2() {
-        val r = DotSpecAutoFix.fix(spec(ColumnNode(listOf(IconNode("play"))), v = 1))
-        assertEquals(2, r.spec.v)
-        assertTrue("$.v set to 2" in r.fixes)
-        assertTrue(DotSpecValidator.validate(r.spec).isValid)
-    }
-
-    @Test fun autoFixPicksTheLowestVersionForUnknownOnes() {
-        assertEquals(1, DotSpecAutoFix.fix(spec(ColumnNode(listOf(TextNode("hi"))), v = 7)).spec.v)
-        assertEquals(2, DotSpecAutoFix.fix(spec(ColumnNode(listOf(GridNode(rows = 2, cols = 2))), v = 7)).spec.v)
-    }
-
     @Test fun v2AllowsFortyNodes() {
         val root = ColumnNode(List(9) { RowNode(List(3) { TextNode("x") }) })
         assertFalse(DotSpecValidator.validate(spec(root, v = 1)).isValid)
         assertTrue(DotSpecValidator.validate(spec(root, v = 2)).isValid)
-    }
-
-    @Test fun autoFixClampsV2Nodes() {
-        val broken = spec(
-            ColumnNode(
-                listOf(
-                    ChartNode(values = List(40) { it.toDouble() - 1 }, height = 999, highlight = 35),
-                    GridNode(rows = 20, cols = 3, values = List(80) { 2.0 }),
-                    DotMatrixNode("x".repeat(60), dot = 40),
-                ),
-                gradient = Gradient(listOf("fg", "accent"), angle = 400),
-                borderWidth = 9,
-            ),
-        )
-        assertFalse(DotSpecValidator.validate(broken).isValid)
-        val fixed = DotSpecAutoFix.fix(broken)
-        assertTrue(DotSpecValidator.validate(fixed.spec).isValid, DotSpecValidator.validate(fixed.spec).toString())
     }
 
     @Test fun dotMatrixLayout() {

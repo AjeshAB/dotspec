@@ -1,5 +1,7 @@
 package io.github.ajeshab.dotspec
 
+import io.github.ajeshab.dotspec.js.SystemInfo
+import io.github.ajeshab.dotspec.js.WidgetInfo
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -8,10 +10,8 @@ import kotlinx.serialization.Serializable
 enum class SupportLevel {
     /** Works as designed. */
     @SerialName("live") LIVE,
-    /** A game played one move per button tap instead of in real time. */
+    /** A game that moves one step per tap instead of in real time. */
     @SerialName("turns") TURNS,
-    /** A picture of an html page, taken by the host app; tapping opens the live page. */
-    @SerialName("snapshot") SNAPSHOT,
 }
 
 /** What one platform can do with a widget. full is false when some part of it does nothing there. */
@@ -23,42 +23,55 @@ data class PlatformSupport(
     val notes: List<String> = emptyList(),
 )
 
-/** Where a widget works, worked out from its spec alone. Hosts show it as badges and filter on it. */
+/** Where a widget works. Hosts show it as badges and filter on it. */
 @Serializable
 data class Support(val android: PlatformSupport, val ios: PlatformSupport) {
     companion object {
-        fun of(spec: DotSpec): Support {
-            var game = false
-            var html = false
+        /** From a drawn tree alone. */
+        fun of(spec: DotSpec): Support = of(null, listOf(spec))
+
+        /**
+         * From a widget's own description and one or more of its drawn trees. A widget that
+         * ticks in the app moves one step per tap on home screens; Android-only phone data
+         * leaves it part-working on iPhone.
+         */
+        fun of(info: WidgetInfo?, trees: List<DotSpec>): Support {
             val taps = mutableListOf<Pair<TapAction, Boolean>>() // action, on a container (not the widget)
-            spec.tap?.let { taps += it to false }
-            spec.root.walk { n, _ ->
-                if (n is GameNode) game = true
-                if (n is HtmlNode) html = true
-                if (n is ContainerNode) n.tap?.let { taps += it to true }
+            trees.forEach { spec ->
+                spec.tap?.let { taps += it to false }
+                spec.root.walk { n, _ -> if (n is ContainerNode) n.tap?.let { taps += it to true } }
             }
-            val home = when {
-                html -> SupportLevel.SNAPSHOT
-                game -> SupportLevel.TURNS
-                else -> SupportLevel.LIVE
-            }
+            val ticks = (info?.tick ?: 0) > 0
+            val home = if (ticks) SupportLevel.TURNS else SupportLevel.LIVE
             val aNotes = mutableListOf<String>()
             val iNotes = mutableListOf<String>()
             var aFull = true
             var iFull = true
-            if (html) { aNotes += "Home screen shows a picture of the page"; iNotes += "Home screen shows a picture of the page" }
-            if (game) { aNotes += "Home screen game moves one step per tap"; iNotes += "Home screen game moves one step per tap (iOS 17 or later)" }
+            if (ticks) { aNotes += "Home screen game moves one step per tap"; iNotes += "Home screen game moves one step per tap" }
             taps.filter { it.first.kind == TapKind.APP }.forEach { (t, _) ->
                 if (t.android == null) { aFull = false; aNotes += "Opens an app only on iPhone" }
                 if (t.ios == null) { iFull = false; iNotes += "Opens an app only on Android" }
             }
-            if (spec.size == WidgetSize.SMALL && taps.any { it.second }) {
+            if (taps.any { it.first.kind == TapKind.ACTION }) iNotes += "Buttons on the home screen need iOS 17 or later"
+            if (trees.any { it.size == WidgetSize.SMALL } && taps.any { it.second }) {
                 iNotes += "Small iPhone widgets use one tap action for the whole widget"
+            }
+            val androidOnly = info?.uses.orEmpty().filter { it in SystemInfo.androidOnly }
+            if (androidOnly.isNotEmpty()) {
+                iFull = false
+                iNotes += "No ${androidOnly.joinToString(", ") { label(it) }} on iPhone"
             }
             return Support(
                 android = PlatformSupport(aFull, SupportLevel.LIVE, home, aNotes.distinct()),
                 ios = PlatformSupport(iFull, SupportLevel.LIVE, home, iNotes.distinct()),
             )
+        }
+
+        private fun label(capability: String) = when (capability) {
+            "audio" -> "ringer mode"
+            "alarm" -> "next alarm"
+            "dnd" -> "Do Not Disturb"
+            else -> capability
         }
     }
 }
