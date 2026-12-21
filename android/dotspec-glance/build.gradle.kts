@@ -33,6 +33,7 @@ kotlin {
 
 dependencies {
     api(project(":dotspec-core"))
+    api(project(":dotspec-quickjs"))
     api(libs.androidx.glance.appwidget)
     implementation(libs.androidx.core.ktx)
 }

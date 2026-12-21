@@ -14,27 +14,19 @@ import SwiftUI
 /// when it returns nil. Widgets should pass pictures they have already saved; never load
 /// from the network while rendering.
 ///
-/// A game node (v2) shows `game` when it belongs to the node, or a fresh game. With
-/// `interactive` set it plays in real time: tap the board to start, swipe or use the buttons
-/// to steer the snake, tap the board or the fire button to shoot. In a widget, pass
-/// `gameButton` to wrap each button's label, for example in `Button(intent:)`, so a tap
-/// steps the saved game (iOS 17 and later).
-///
 /// Tap actions (v3): an app passes `onTap` to hear which action a tap chose (the widget's own,
-/// or a container's); a widget passes `tapURL` so each container with a tap becomes a `Link`
-/// to a URL the host app handles. Html nodes (v3) show `html` when the host gives one (an
-/// offline WKWebView, see `HtmlPage`), else the snapshot `images("html")`, else their label.
+/// or a container's), JavaScript actions included; a widget passes `actionButton` to wrap each
+/// box with a JavaScript action in `Button(intent:)` (iOS 17 and later), and `tapURL` so other
+/// taps become a `Link` to a URL the host app handles.
 public struct DotSpecView: View {
     let spec: DotSpec
     let resolver: BindingResolver
     let drawsBackground: Bool
     let images: (String) -> Image?
     let interactive: Bool
-    let game: GameState?
-    let gameButton: ((GameMove, AnyView) -> AnyView)?
     let onTap: ((TapAction) -> Void)?
     let tapURL: ((TapAction) -> URL?)?
-    let html: ((HtmlNode) -> AnyView)?
+    let actionButton: ((TapAction, AnyView) -> AnyView)?
 
     public init(
         spec: DotSpec,
@@ -42,28 +34,24 @@ public struct DotSpecView: View {
         drawsBackground: Bool = false,
         images: @escaping (String) -> Image? = { _ in nil },
         interactive: Bool = false,
-        game: GameState? = nil,
-        gameButton: ((GameMove, AnyView) -> AnyView)? = nil,
         onTap: ((TapAction) -> Void)? = nil,
         tapURL: ((TapAction) -> URL?)? = nil,
-        html: ((HtmlNode) -> AnyView)? = nil
+        actionButton: ((TapAction, AnyView) -> AnyView)? = nil
     ) {
         self.spec = spec
         self.resolver = BindingResolver(spec: spec, device: device)
         self.drawsBackground = drawsBackground
         self.images = images
         self.interactive = interactive
-        self.game = game
-        self.gameButton = gameButton
         self.onTap = onTap
         self.tapURL = tapURL
-        self.html = html
+        self.actionButton = actionButton
     }
 
     public var body: some View {
         let ctx = RenderContext(spec: spec, resolver: resolver, images: images,
-                                interactive: interactive, game: game, gameButton: gameButton,
-                                onTap: onTap, tapURL: tapURL, html: html)
+                                interactive: interactive, onTap: onTap, tapURL: tapURL,
+                                actionButton: actionButton)
         let content = NodeView(node: spec.root, ctx: ctx)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .modifier(WidgetTap(tap: spec.tap, onTap: onTap))
@@ -122,11 +110,9 @@ struct RenderContext {
     let resolver: BindingResolver
     var images: (String) -> Image? = { _ in nil }
     var interactive = false
-    var game: GameState?
-    var gameButton: ((GameMove, AnyView) -> AnyView)?
     var onTap: ((TapAction) -> Void)?
     var tapURL: ((TapAction) -> URL?)?
-    var html: ((HtmlNode) -> AnyView)?
+    var actionButton: ((TapAction, AnyView) -> AnyView)?
     func color(_ token: String) -> Color { Color(dot: token, spec.theme) }
 }
 
@@ -155,14 +141,7 @@ struct NodeView: View {
         case .grid(let g): GridNodeView(node: g, ctx: ctx)
         case .dotmatrix(let d): DotMatrixNodeView(node: d, ctx: ctx)
         case .clock(let c): ClockNodeView(node: c, ctx: ctx)
-        case .game(let g):
-            if ctx.interactive {
-                PlayableGameView(node: g, ctx: ctx)
-            } else {
-                GameBoardView(node: g, ctx: ctx, state: ctx.game.flatMap { Games.matches($0, g) ? $0 : nil } ?? Games.start(g))
-            }
         case .image(let i): ImageNodeView(node: i, ctx: ctx)
-        case .html(let h): HtmlNodeView(node: h, ctx: ctx)
         }
     }
 }
@@ -176,7 +155,9 @@ struct ContainerView: View {
     let expandHeight: Bool
 
     var body: some View {
-        if let tap = container.tap, tap.kind != .none, let url = ctx.tapURL?(tap) {
+        if let tap = container.tap, tap.kind == .action, let wrap = ctx.actionButton {
+            wrap(tap, AnyView(box))
+        } else if let tap = container.tap, tap.kind != .none, tap.kind != .action, let url = ctx.tapURL?(tap) {
             Link(destination: url) { box }
         } else if let tap = container.tap, tap.kind != .none, let onTap = ctx.onTap {
             box.contentShape(Rectangle()).onTapGesture { onTap(tap) }
@@ -505,16 +486,23 @@ struct GridNodeView: View {
 
     var body: some View {
         let levels = Geometry.gridLevels(node, fraction: ctx.resolver.fraction)
+        let indices = Geometry.gridColors(node)
         let cell = Double(node.cell), gap = Double(node.gap)
         let w = Double(node.cols) * cell + Double(node.cols - 1) * gap
         let h = Double(node.rows) * cell + Double(node.rows - 1) * gap
         Canvas { gc, _ in
             for r in 0..<node.rows {
                 for c in 0..<node.cols {
-                    let level = levels[r * node.cols + c]
+                    let i = r * node.cols + c
+                    let level = levels[i]
                     let rect = CGRect(x: Double(c) * (cell + gap), y: Double(r) * (cell + gap), width: cell, height: cell)
                     let path = node.shape == .dot ? Path(ellipseIn: rect) : Path(roundedRect: rect, cornerRadius: cell / 4)
-                    let color = level > 0 ? ctx.color(node.color).opacity(Geometry.cellAlpha(level)) : ctx.color(node.track)
+                    let color: Color
+                    if let palette = node.colors, let indices {
+                        color = indices[i] > 0 ? ctx.color(palette[indices[i] - 1]) : ctx.color(node.track)
+                    } else {
+                        color = level > 0 ? ctx.color(node.color).opacity(Geometry.cellAlpha(level)) : ctx.color(node.track)
+                    }
                     gc.fill(path, with: .color(color))
                 }
             }
@@ -609,38 +597,6 @@ struct ImageNodeView: View {
                height: node.height.map { CGFloat($0) } ?? (tall ? nil : 48))
         .frame(maxWidth: wide ? .infinity : nil, maxHeight: tall ? .infinity : nil)
         .clipShape(shape)
-    }
-}
-
-/// An html node: the host's live page, its snapshot, or its label on a muted box.
-struct HtmlNodeView: View {
-    let node: HtmlNode
-    let ctx: RenderContext
-
-    var body: some View {
-        let tall = node.height == nil && (node.fill || node.grow)
-        Group {
-            if let page = ctx.html?(node) {
-                page
-            } else if let image = ctx.images("html") {
-                image.resizable().aspectRatio(contentMode: .fill)
-            } else {
-                ZStack {
-                    ctx.color(ctx.spec.theme.muted).opacity(0.25)
-                    if let label = node.label {
-                        Text(label)
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(ctx.color(ctx.spec.theme.fg))
-                            .lineLimit(2)
-                            .padding(6)
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: node.height.map { CGFloat($0) } ?? (tall ? nil : 120))
-        .frame(maxHeight: tall ? .infinity : nil)
-        .clipped()
     }
 }
 

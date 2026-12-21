@@ -105,13 +105,8 @@ object DotSpecValidator {
             val more = if (spec.v < 2 && count <= Limits.MAX_NODES_V2) " DotSpec v2 allows ${Limits.MAX_NODES_V2}." else ""
             err("$.root", "node_count", "Too many nodes ($count); the limit is $maxNodes.$more")
         }
-        var games = 0
-        spec.root.walk { n, _ -> if (n is GameNode) games++ }
-        if (games > Limits.MAX_GAMES) err("$.root", "games", "A widget can have only one game node (found $games).")
-        var pages = 0
-        spec.root.walk { n, _ -> if (n is HtmlNode) pages++ }
-        if (pages > Limits.MAX_HTML) err("$.root", "html", "A widget can have only one html node (found $pages).")
-        if (maxDepth > Limits.MAX_DEPTH) err("$.root", "depth", "Tree is $maxDepth levels deep; the limit is ${Limits.MAX_DEPTH}.")
+        val depthLimit = Limits.maxDepth(spec.v)
+        if (maxDepth > depthLimit) err("$.root", "depth", "Tree is $maxDepth levels deep; the limit is $depthLimit.")
 
         return ValidationResult(issues)
     }
@@ -210,9 +205,18 @@ object DotSpecValidator {
                 if (node.values != null && node.progress != null) err(path, "grid", "Use values or progress, not both.")
                 node.values?.let { vs ->
                     if (vs.size > cells) err("$path.values", "values", "values has ${vs.size} entries but the grid has $cells cells.")
-                    vs.forEachIndexed { i, v -> if (!v.isFinite() || v < 0.0 || v > 1.0) err("$path.values[$i]", "range", "Grid values go from 0 to 1.") }
+                    val top = node.colors?.size?.toDouble() ?: 1.0
+                    vs.forEachIndexed { i, v -> if (!v.isFinite() || v < 0.0 || v > top) err("$path.values[$i]", "range", "Grid values go from 0 to 1.") }
                 }
                 node.progress?.let { checkFraction(spec, "$path.progress", it, issues) }
+                node.colors?.let { cs ->
+                    if (cs.isEmpty() || cs.size > Limits.GRID_MAX_COLORS) err("$path.colors", "grid", "A palette has 1 to ${Limits.GRID_MAX_COLORS} colours.")
+                    cs.forEachIndexed { i, c -> color("$path.colors[$i]", c) }
+                    if (node.progress != null) err(path, "grid", "A palette needs values, not progress.")
+                    node.values?.forEachIndexed { i, v ->
+                        if (v != kotlin.math.floor(v) || v > cs.size) err("$path.values[$i]", "range", "With colors, values are whole numbers from 0 to ${cs.size}.")
+                    }
+                }
                 checkRange(issues, "$path.cell", node.cell, Limits.CELL_MIN, Limits.CELL_MAX)
                 checkRange(issues, "$path.gap", node.gap, 0, Limits.CELL_GAP_MAX)
                 color("$path.color", node.color)
@@ -240,22 +244,6 @@ object DotSpecValidator {
                     if (spec.data[z] !is ClockSource) err("$path.zone", "zone", "zone must name a clock data source, e.g. {\"dubai\": {\"source\": \"clock\", \"tz\": \"Asia/Dubai\"}}.")
                 }
             }
-            is GameNode -> {
-                checkRange(issues, "$path.cols", node.cols, Limits.GAME_COLS_MIN, Limits.GAME_COLS_MAX)
-                checkRange(issues, "$path.rows", node.rows, Limits.GAME_ROWS_MIN, Limits.GAME_ROWS_MAX)
-                checkRange(issues, "$path.cell", node.cell, Limits.CELL_MIN, Limits.CELL_MAX)
-                checkRange(issues, "$path.gap", node.gap, 0, Limits.CELL_GAP_MAX)
-                checkRange(issues, "$path.speed", node.speed, Limits.GAME_SPEED_MIN, Limits.GAME_SPEED_MAX)
-                color("$path.color", node.color)
-                color("$path.target", node.target)
-                color("$path.track", node.track)
-                when {
-                    node.kind == null && node.rules == null -> err(path, "game", "A game needs kind (snake or shooter) or rules (v3).")
-                    node.kind != null && node.rules != null -> err(path, "game", "Use kind or rules, not both.")
-                }
-                node.rules?.let { GameRulesValidator.check(it, node.cols, node.rows, "$path.rules", issues) }
-            }
-            is HtmlNode -> HtmlRules.check(node, path, issues)
             is ImageNode -> {
                 if (!dataKey.matches(node.src)) err("$path.src", "image_src", "src is a key the app supplies a picture for: lowercase letters, digits and _, up to 16 chars. Links are not allowed.")
                 node.width?.let { checkRange(issues, "$path.width", it, Limits.BOX_MIN, Limits.BOX_MAX) }
@@ -283,8 +271,18 @@ object DotSpecValidator {
                 if (!appFields) err(path, "do app needs an android package, an ios URL scheme, or both.")
                 if (sheetFields) err(path, "text and rows are only for do sheet.")
             }
-            TapKind.OPEN, TapKind.NONE -> if (t.title != null || sheetFields || appFields) err(path, "do ${t.kind.name.lowercase()} takes no other fields.")
+            TapKind.ACTION -> {
+                if (t.name == null || !Regex(Limits.ACTION_NAME).matches(t.name)) err("$path.name", "do action needs the name of one of the widget's actions: letters, digits and _.")
+                t.args?.let { a ->
+                    if (a.length > Limits.ACTION_ARGS_MAX) err("$path.args", "Action args are at most ${Limits.ACTION_ARGS_MAX} characters.")
+                    val obj = runCatching { DotSpecJson.json.parseToJsonElement(a) }.getOrNull()
+                    if (obj !is kotlinx.serialization.json.JsonObject) err("$path.args", "Action args are a JSON object, like {\"i\": 3}.")
+                }
+                if (t.title != null || sheetFields || appFields) err(path, "do action takes only name and args.")
+            }
+            TapKind.OPEN, TapKind.NONE -> if (t.title != null || sheetFields || appFields || t.name != null || t.args != null) err(path, "do ${t.kind.name.lowercase()} takes no other fields.")
         }
+        if (t.kind != TapKind.ACTION && (t.name != null || t.args != null)) err(path, "name and args are only for do action.")
         t.title?.let { checkText(issues, "$path.title", it, Limits.SHEET_TITLE_MAX); checkTemplate(spec, "$path.title", it, issues) }
         t.text?.let { checkText(issues, "$path.text", it, Limits.TEXT_MAX_LEN); checkTemplate(spec, "$path.text", it, issues) }
         if (t.rows.size > Limits.SHEET_MAX_ROWS) err("$path.rows", "At most ${Limits.SHEET_MAX_ROWS} rows.")

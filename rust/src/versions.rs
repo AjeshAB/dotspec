@@ -30,7 +30,6 @@ fn visit(node: &Node, path: &str, out: &mut Vec<Feature>) {
         Node::Grid(_) => out.push(whole("grid nodes")),
         Node::Dotmatrix(_) => out.push(whole("dotmatrix nodes")),
         Node::Clock(_) => out.push(whole("clock nodes")),
-        Node::Game(_) => out.push(whole("game nodes")),
         Node::Image(_) => out.push(whole("image nodes")),
         Node::Text(n) => {
             if n.weight.is_some() {
@@ -88,16 +87,13 @@ fn visit(node: &Node, path: &str, out: &mut Vec<Feature>) {
     }
 }
 
-/// Every v3 feature the spec uses, in tree order (game rules, html nodes, tap actions).
+/// Every v3 feature the spec uses, in tree order (grid palettes, tap actions).
 pub fn v3_features(spec: &DotSpec) -> Vec<Feature> {
     fn visit(node: &Node, path: &str, out: &mut Vec<Feature>) {
-        if let Node::Game(g) = node {
-            if g.rules.is_some() {
-                out.push(Feature { path: format!("{path}.rules"), what: "game rules".into() });
+        if let Node::Grid(g) = node {
+            if g.colors.is_some() {
+                out.push(Feature { path: format!("{path}.colors"), what: "grid palettes".into() });
             }
-        }
-        if matches!(node, Node::Html(_)) {
-            out.push(Feature { path: path.to_string(), what: "html nodes".into() });
         }
         if let Some(c) = node.container() {
             if c.tap.is_some() {

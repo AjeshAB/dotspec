@@ -1,1725 +1,1884 @@
 [
- {
-  "name": "unknown binding",
-  "expect": "binding",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "{{time.seconds}}"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "unknown namespace",
-  "expect": "binding",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "{{stock.price}}"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "malformed braces",
-  "expect": "binding",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "{{time.hm"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "icon binding in text",
-  "expect": "binding",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "{{weather.icon}}"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "url in text",
-  "expect": "url",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "visit example.com"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "scheme in text",
-  "expect": "url",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "https://x"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "bad colour token",
-  "expect": "color",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "hi",
-      "color": "red"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "bad theme colour",
-  "expect": "color",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "hi"
-     }
-    ]
-   },
-   "theme": {
-    "bg": "black"
-   }
-  }
- },
- {
-  "name": "unknown icon",
-  "expect": "icon",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "icon",
-      "name": "rocket"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "text binding as icon",
-  "expect": "binding",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "icon",
-      "name": "{{time.hm}}"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "progress out of range",
-  "expect": "range",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "progress",
-      "value": "1.5"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "progress text binding",
-  "expect": "binding",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "progress",
-      "value": "{{battery.level}}"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "countdown progress without from",
-  "expect": "binding",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "progress",
-      "value": "{{x.progress}}"
-     }
-    ]
-   },
-   "data": {
-    "x": {
-     "source": "countdown",
-     "to": "2027-01-01"
-    }
-   }
-  }
- },
- {
-  "name": "reserved data key",
-  "expect": "data_key",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "{{date.day}}"
-     }
-    ]
-   },
-   "data": {
-    "date": {
-     "source": "countdown",
-     "to": "2027-01-01"
-    }
-   }
-  }
- },
- {
-  "name": "bad data key",
-  "expect": "data_key",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "hi"
-     }
-    ]
-   },
-   "data": {
-    "Bad-Key": {
-     "source": "countdown",
-     "to": "2027-01-01"
-    }
-   }
-  }
- },
- {
-  "name": "invalid date",
-  "expect": "date",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "{{x.days}}"
-     }
-    ]
-   },
-   "data": {
-    "x": {
-     "source": "countdown",
-     "to": "2027-02-30"
-    }
-   }
-  }
- },
- {
-  "name": "from after to",
-  "expect": "date_order",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "{{x.days}}"
-     }
-    ]
-   },
-   "data": {
-    "x": {
-     "source": "countdown",
-     "from": "2027-02-01",
-     "to": "2027-01-01"
-    }
-   }
-  }
- },
- {
-  "name": "unknown time zone",
-  "expect": "timezone",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "{{x.hm}}"
-     }
-    ]
-   },
-   "data": {
-    "x": {
-     "source": "clock",
-     "tz": "Mars/Olympus"
-    }
-   }
-  }
- },
- {
-  "name": "padding out of range",
-  "expect": "range",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "hi"
-     }
-    ],
-    "padding": 40
-   }
-  }
- },
- {
-  "name": "empty container",
-  "expect": "empty",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": []
-   }
-  }
- },
- {
-  "name": "too many children",
-  "expect": "children",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "0"
-     },
-     {
-      "type": "text",
-      "value": "1"
-     },
-     {
-      "type": "text",
-      "value": "2"
-     },
-     {
-      "type": "text",
-      "value": "3"
-     },
-     {
-      "type": "text",
-      "value": "4"
-     },
-     {
-      "type": "text",
-      "value": "5"
-     },
-     {
-      "type": "text",
-      "value": "6"
-     },
-     {
-      "type": "text",
-      "value": "7"
-     },
-     {
-      "type": "text",
-      "value": "8"
-     },
-     {
-      "type": "text",
-      "value": "9"
-     },
-     {
-      "type": "text",
-      "value": "10"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "too deep",
-  "expect": "depth",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "column",
-      "children": [
-       {
+  {
+    "name": "unknown binding",
+    "expect": "binding",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
         "type": "column",
         "children": [
-         {
-          "type": "column",
-          "children": [
-           {
+          {
+            "type": "text",
+            "value": "{{time.seconds}}"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "unknown namespace",
+    "expect": "binding",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "{{stock.price}}"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "malformed braces",
+    "expect": "binding",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "{{time.hm"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "icon binding in text",
+    "expect": "binding",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "{{weather.icon}}"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "url in text",
+    "expect": "url",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "visit example.com"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "scheme in text",
+    "expect": "url",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "https://x"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "bad colour token",
+    "expect": "color",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "hi",
+            "color": "red"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "bad theme colour",
+    "expect": "color",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "hi"
+          }
+        ]
+      },
+      "theme": {
+        "bg": "black"
+      }
+    }
+  },
+  {
+    "name": "unknown icon",
+    "expect": "icon",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "icon",
+            "name": "rocket"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "text binding as icon",
+    "expect": "binding",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "icon",
+            "name": "{{time.hm}}"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "progress out of range",
+    "expect": "range",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "progress",
+            "value": "1.5"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "progress text binding",
+    "expect": "binding",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "progress",
+            "value": "{{battery.level}}"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "countdown progress without from",
+    "expect": "binding",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "progress",
+            "value": "{{x.progress}}"
+          }
+        ]
+      },
+      "data": {
+        "x": {
+          "source": "countdown",
+          "to": "2027-01-01"
+        }
+      }
+    }
+  },
+  {
+    "name": "reserved data key",
+    "expect": "data_key",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "{{date.day}}"
+          }
+        ]
+      },
+      "data": {
+        "date": {
+          "source": "countdown",
+          "to": "2027-01-01"
+        }
+      }
+    }
+  },
+  {
+    "name": "bad data key",
+    "expect": "data_key",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "hi"
+          }
+        ]
+      },
+      "data": {
+        "Bad-Key": {
+          "source": "countdown",
+          "to": "2027-01-01"
+        }
+      }
+    }
+  },
+  {
+    "name": "invalid date",
+    "expect": "date",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "{{x.days}}"
+          }
+        ]
+      },
+      "data": {
+        "x": {
+          "source": "countdown",
+          "to": "2027-02-30"
+        }
+      }
+    }
+  },
+  {
+    "name": "from after to",
+    "expect": "date_order",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "{{x.days}}"
+          }
+        ]
+      },
+      "data": {
+        "x": {
+          "source": "countdown",
+          "from": "2027-02-01",
+          "to": "2027-01-01"
+        }
+      }
+    }
+  },
+  {
+    "name": "unknown time zone",
+    "expect": "timezone",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "{{x.hm}}"
+          }
+        ]
+      },
+      "data": {
+        "x": {
+          "source": "clock",
+          "tz": "Mars/Olympus"
+        }
+      }
+    }
+  },
+  {
+    "name": "padding out of range",
+    "expect": "range",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "hi"
+          }
+        ],
+        "padding": 40
+      }
+    }
+  },
+  {
+    "name": "empty container",
+    "expect": "empty",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": []
+      }
+    }
+  },
+  {
+    "name": "too many children",
+    "expect": "children",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "0"
+          },
+          {
+            "type": "text",
+            "value": "1"
+          },
+          {
+            "type": "text",
+            "value": "2"
+          },
+          {
+            "type": "text",
+            "value": "3"
+          },
+          {
+            "type": "text",
+            "value": "4"
+          },
+          {
+            "type": "text",
+            "value": "5"
+          },
+          {
+            "type": "text",
+            "value": "6"
+          },
+          {
+            "type": "text",
+            "value": "7"
+          },
+          {
+            "type": "text",
+            "value": "8"
+          },
+          {
+            "type": "text",
+            "value": "9"
+          },
+          {
+            "type": "text",
+            "value": "10"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "too deep",
+    "expect": "depth",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
             "type": "column",
             "children": [
-             {
-              "type": "column",
-              "children": [
-               {
+              {
                 "type": "column",
                 "children": [
-                 {
-                  "type": "text",
-                  "value": "deep"
-                 }
+                  {
+                    "type": "column",
+                    "children": [
+                      {
+                        "type": "column",
+                        "children": [
+                          {
+                            "type": "column",
+                            "children": [
+                              {
+                                "type": "column",
+                                "children": [
+                                  {
+                                    "type": "text",
+                                    "value": "deep"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
                 ]
-               }
-              ]
-             }
+              }
             ]
-           }
-          ]
-         }
+          }
         ]
-       }
-      ]
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "too many nodes",
-  "expect": "node_count",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "column",
-      "children": [
-       {
-        "type": "text",
-        "value": "a"
-       },
-       {
-        "type": "text",
-        "value": "b"
-       }
-      ]
-     },
-     {
-      "type": "column",
-      "children": [
-       {
-        "type": "text",
-        "value": "a"
-       },
-       {
-        "type": "text",
-        "value": "b"
-       }
-      ]
-     },
-     {
-      "type": "column",
-      "children": [
-       {
-        "type": "text",
-        "value": "a"
-       },
-       {
-        "type": "text",
-        "value": "b"
-       }
-      ]
-     },
-     {
-      "type": "column",
-      "children": [
-       {
-        "type": "text",
-        "value": "a"
-       },
-       {
-        "type": "text",
-        "value": "b"
-       }
-      ]
-     },
-     {
-      "type": "column",
-      "children": [
-       {
-        "type": "text",
-        "value": "a"
-       },
-       {
-        "type": "text",
-        "value": "b"
-       }
-      ]
-     },
-     {
-      "type": "column",
-      "children": [
-       {
-        "type": "text",
-        "value": "a"
-       },
-       {
-        "type": "text",
-        "value": "b"
-       }
-      ]
-     },
-     {
-      "type": "column",
-      "children": [
-       {
-        "type": "text",
-        "value": "a"
-       },
-       {
-        "type": "text",
-        "value": "b"
-       }
-      ]
-     },
-     {
-      "type": "column",
-      "children": [
-       {
-        "type": "text",
-        "value": "a"
-       },
-       {
-        "type": "text",
-        "value": "b"
-       }
-      ]
-     },
-     {
-      "type": "column",
-      "children": [
-       {
-        "type": "text",
-        "value": "a"
-       },
-       {
-        "type": "text",
-        "value": "b"
-       }
-      ]
-     },
-     {
-      "type": "column",
-      "children": [
-       {
-        "type": "text",
-        "value": "a"
-       },
-       {
-        "type": "text",
-        "value": "b"
-       }
-      ]
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "text too long",
-  "expect": "length",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "wrong version",
-  "expect": "version",
-  "spec": {
-   "v": 9,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "hi"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "unknown key",
-  "expect": "parse",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "hi",
-      "onClick": "steal()"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "unknown node type",
-  "expect": "parse",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "webview",
-      "value": "hi"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "missing root",
-  "expect": "parse",
-  "spec": {
-   "v": 1,
-   "size": "small"
-  }
- },
- {
-  "name": "v2 node in a v1 spec",
-  "expect": "version",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "chart",
-      "values": [
-       1,
-       2,
-       3
-      ]
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "v2 field in a v1 spec",
-  "expect": "version",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "Hi",
-      "weight": "bold"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "v2 icon in a v1 spec",
-  "expect": "version",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "icon",
-      "name": "play"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "chart with one value",
-  "expect": "values",
-  "spec": {
-   "v": 2,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "chart",
-      "values": [
-       4
-      ]
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "negative chart value",
-  "expect": "range",
-  "spec": {
-   "v": 2,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "chart",
-      "values": [
-       3,
-       -1,
-       2
-      ]
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "chart highlight past the end",
-  "expect": "range",
-  "spec": {
-   "v": 2,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "chart",
-      "values": [
-       3,
-       1,
-       2
-      ],
-      "highlight": 5
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "grid with too many cells",
-  "expect": "cells",
-  "spec": {
-   "v": 2,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "grid",
-      "rows": 16,
-      "cols": 32
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "grid with values and progress",
-  "expect": "grid",
-  "spec": {
-   "v": 2,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "grid",
-      "rows": 2,
-      "cols": 2,
-      "values": [
-       1,
-       0
-      ],
-      "progress": "0.5"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "grid value above 1",
-  "expect": "range",
-  "spec": {
-   "v": 2,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "grid",
-      "rows": 1,
-      "cols": 3,
-      "values": [
-       0.5,
-       2,
-       0
-      ]
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "dotmatrix character without a glyph",
-  "expect": "glyph",
-  "spec": {
-   "v": 2,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "dotmatrix",
-      "value": "12@3"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "clock zone that is not a clock source",
-  "expect": "zone",
-  "spec": {
-   "v": 2,
-   "size": "small",
-   "data": {
-    "onam": {
-     "source": "countdown",
-     "to": "2027-08-26"
-    }
-   },
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "clock",
-      "zone": "onam"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "image src that is a link",
-  "expect": "image_src",
-  "spec": {
-   "v": 2,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "image",
-      "src": "https://example.com/a.png"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "gradient with one colour",
-  "expect": "gradient",
-  "spec": {
-   "v": 2,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "Hi"
-     }
-    ],
-    "gradient": {
-     "colors": [
-      "#FF0000"
-     ]
-    }
-   }
-  }
- },
- {
-  "name": "bad gradient colour",
-  "expect": "color",
-  "spec": {
-   "v": 2,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "Hi"
-     }
-    ],
-    "gradient": {
-     "colors": [
-      "#FF0000",
-      "red"
-     ]
-    }
-   }
-  }
- },
- {
-  "name": "border width out of range",
-  "expect": "range",
-  "spec": {
-   "v": 2,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "Hi"
-     }
-    ],
-    "border": "fg",
-    "borderWidth": 9
-   }
-  }
- },
- {
-  "name": "text size out of range",
-  "expect": "range",
-  "spec": {
-   "v": 2,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "Hi",
-      "size": 400
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "too many progress segments",
-  "expect": "range",
-  "spec": {
-   "v": 2,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "progress",
-      "value": "0.5",
-      "segments": 99
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "game node in v1",
-  "expect": "version",
-  "spec": {
-   "v": 1,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "game",
-      "kind": "snake"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "two game nodes",
-  "expect": "games",
-  "spec": {
-   "v": 2,
-   "size": "medium",
-   "root": {
-    "type": "row",
-    "children": [
-     {
-      "type": "game",
-      "kind": "snake"
-     },
-     {
-      "type": "game",
-      "kind": "shooter"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "game board too small",
-  "expect": "range",
-  "spec": {
-   "v": 2,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "game",
-      "kind": "shooter",
-      "rows": 3
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "game rules need v3",
-  "expect": "version",
-  "spec": {
-   "v": 2,
-   "size": "large",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "game",
-      "rules": {
-       "things": [
-        {
-         "id": "me"
-        },
-        {
-         "id": "food"
-        }
-       ],
-       "player": {
-        "thing": "me"
-       }
       }
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "game with kind and rules",
-  "expect": "game",
-  "spec": {
-   "v": 3,
-   "size": "large",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "game",
-      "rules": {
-       "things": [
-        {
-         "id": "me"
-        },
-        {
-         "id": "food"
+    }
+  },
+  {
+    "name": "too many nodes",
+    "expect": "node_count",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "column",
+            "children": [
+              {
+                "type": "text",
+                "value": "a"
+              },
+              {
+                "type": "text",
+                "value": "b"
+              }
+            ]
+          },
+          {
+            "type": "column",
+            "children": [
+              {
+                "type": "text",
+                "value": "a"
+              },
+              {
+                "type": "text",
+                "value": "b"
+              }
+            ]
+          },
+          {
+            "type": "column",
+            "children": [
+              {
+                "type": "text",
+                "value": "a"
+              },
+              {
+                "type": "text",
+                "value": "b"
+              }
+            ]
+          },
+          {
+            "type": "column",
+            "children": [
+              {
+                "type": "text",
+                "value": "a"
+              },
+              {
+                "type": "text",
+                "value": "b"
+              }
+            ]
+          },
+          {
+            "type": "column",
+            "children": [
+              {
+                "type": "text",
+                "value": "a"
+              },
+              {
+                "type": "text",
+                "value": "b"
+              }
+            ]
+          },
+          {
+            "type": "column",
+            "children": [
+              {
+                "type": "text",
+                "value": "a"
+              },
+              {
+                "type": "text",
+                "value": "b"
+              }
+            ]
+          },
+          {
+            "type": "column",
+            "children": [
+              {
+                "type": "text",
+                "value": "a"
+              },
+              {
+                "type": "text",
+                "value": "b"
+              }
+            ]
+          },
+          {
+            "type": "column",
+            "children": [
+              {
+                "type": "text",
+                "value": "a"
+              },
+              {
+                "type": "text",
+                "value": "b"
+              }
+            ]
+          },
+          {
+            "type": "column",
+            "children": [
+              {
+                "type": "text",
+                "value": "a"
+              },
+              {
+                "type": "text",
+                "value": "b"
+              }
+            ]
+          },
+          {
+            "type": "column",
+            "children": [
+              {
+                "type": "text",
+                "value": "a"
+              },
+              {
+                "type": "text",
+                "value": "b"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "text too long",
+    "expect": "length",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "wrong version",
+    "expect": "version",
+    "spec": {
+      "v": 9,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "hi"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "unknown key",
+    "expect": "parse",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "hi",
+            "onClick": "steal()"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "unknown node type",
+    "expect": "parse",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "webview",
+            "value": "hi"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "missing root",
+    "expect": "parse",
+    "spec": {
+      "v": 1,
+      "size": "small"
+    }
+  },
+  {
+    "name": "v2 node in a v1 spec",
+    "expect": "version",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "chart",
+            "values": [
+              1,
+              2,
+              3
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "v2 field in a v1 spec",
+    "expect": "version",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "Hi",
+            "weight": "bold"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "v2 icon in a v1 spec",
+    "expect": "version",
+    "spec": {
+      "v": 1,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "icon",
+            "name": "play"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "chart with one value",
+    "expect": "values",
+    "spec": {
+      "v": 2,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "chart",
+            "values": [
+              4
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "negative chart value",
+    "expect": "range",
+    "spec": {
+      "v": 2,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "chart",
+            "values": [
+              3,
+              -1,
+              2
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "chart highlight past the end",
+    "expect": "range",
+    "spec": {
+      "v": 2,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "chart",
+            "values": [
+              3,
+              1,
+              2
+            ],
+            "highlight": 5
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "grid with too many cells",
+    "expect": "cells",
+    "spec": {
+      "v": 2,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "grid",
+            "rows": 16,
+            "cols": 32
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "grid with values and progress",
+    "expect": "grid",
+    "spec": {
+      "v": 2,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "grid",
+            "rows": 2,
+            "cols": 2,
+            "values": [
+              1,
+              0
+            ],
+            "progress": "0.5"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "grid value above 1",
+    "expect": "range",
+    "spec": {
+      "v": 2,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "grid",
+            "rows": 1,
+            "cols": 3,
+            "values": [
+              0.5,
+              2,
+              0
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "dotmatrix character without a glyph",
+    "expect": "glyph",
+    "spec": {
+      "v": 2,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "dotmatrix",
+            "value": "12@3"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "clock zone that is not a clock source",
+    "expect": "zone",
+    "spec": {
+      "v": 2,
+      "size": "small",
+      "data": {
+        "onam": {
+          "source": "countdown",
+          "to": "2027-08-26"
         }
-       ],
-       "player": {
-        "thing": "me"
-       }
       },
-      "kind": "snake"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "game with neither kind nor rules",
-  "expect": "game",
-  "spec": {
-   "v": 3,
-   "size": "small",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "game"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "unknown player thing",
-  "expect": "thing",
-  "spec": {
-   "v": 3,
-   "size": "large",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "game",
-      "rules": {
-       "things": [
-        {
-         "id": "me"
-        }
-       ],
-       "player": {
-        "thing": "you"
-       }
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "clock",
+            "zone": "onam"
+          }
+        ]
       }
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "duplicate thing id",
-  "expect": "thing",
-  "spec": {
-   "v": 3,
-   "size": "large",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "game",
-      "rules": {
-       "things": [
-        {
-         "id": "me"
-        },
-        {
-         "id": "me"
-        }
-       ],
-       "player": {
-        "thing": "me"
-       }
-      }
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "thing named like an edge",
-  "expect": "thing",
-  "spec": {
-   "v": 3,
-   "size": "large",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "game",
-      "rules": {
-       "things": [
-        {
-         "id": "me"
-        },
-        {
-         "id": "top"
-        }
-       ],
-       "player": {
-        "thing": "me"
-       }
-      }
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "hit on unknown thing",
-  "expect": "thing",
-  "spec": {
-   "v": 3,
-   "size": "large",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "game",
-      "rules": {
-       "things": [
-        {
-         "id": "me"
-        },
-        {
-         "id": "food"
-        }
-       ],
-       "player": {
-        "thing": "me"
-       },
-       "hits": [
-        {
-         "a": "me",
-         "b": "ghost",
-         "do": [
-          "score"
-         ]
-        }
-       ]
-      }
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "hit removes the player",
-  "expect": "rules",
-  "spec": {
-   "v": 3,
-   "size": "large",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "game",
-      "rules": {
-       "things": [
-        {
-         "id": "me"
-        },
-        {
-         "id": "food"
-        }
-       ],
-       "player": {
-        "thing": "me"
-       },
-       "hits": [
-        {
-         "a": "me",
-         "b": "food",
-         "do": [
-          "remove_a"
-         ]
-        }
-       ]
-      }
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "grow without a tail",
-  "expect": "rules",
-  "spec": {
-   "v": 3,
-   "size": "large",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "game",
-      "rules": {
-       "things": [
-        {
-         "id": "me"
-        },
-        {
-         "id": "food"
-        }
-       ],
-       "player": {
-        "thing": "me"
-       },
-       "hits": [
-        {
-         "a": "me",
-         "b": "food",
-         "do": [
-          "grow"
-         ]
-        }
-       ]
-      }
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "spawn the player",
-  "expect": "rules",
-  "spec": {
-   "v": 3,
-   "size": "large",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "game",
-      "rules": {
-       "things": [
-        {
-         "id": "me"
-        },
-        {
-         "id": "food"
-        }
-       ],
-       "player": {
-        "thing": "me"
-       },
-       "spawn": [
-        {
-         "thing": "me"
-        }
-       ]
-      }
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "too many lives",
-  "expect": "range",
-  "spec": {
-   "v": 3,
-   "size": "large",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "game",
-      "rules": {
-       "things": [
-        {
-         "id": "me"
-        },
-        {
-         "id": "food"
-        }
-       ],
-       "player": {
-        "thing": "me"
-       },
-       "lives": 12
-      }
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "move too fast",
-  "expect": "range",
-  "spec": {
-   "v": 3,
-   "size": "large",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "game",
-      "rules": {
-       "things": [
-        {
-         "id": "me"
-        },
-        {
-         "id": "rock",
-         "move": {
-          "dy": 2
-         }
-        }
-       ],
-       "player": {
-        "thing": "me"
-       }
-      }
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "value rule with nothing to do",
-  "expect": "rules",
-  "spec": {
-   "v": 3,
-   "size": "large",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "game",
-      "rules": {
-       "things": [
-        {
-         "id": "me"
-        },
-        {
-         "id": "food"
-        }
-       ],
-       "player": {
-        "thing": "me"
-       },
-       "when": [
-        {
-         "value": "score",
-         "at": 5
-        }
-       ]
-      }
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "clear names an unspawned thing",
-  "expect": "rules",
-  "spec": {
-   "v": 3,
-   "size": "large",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "game",
-      "rules": {
-       "things": [
-        {
-         "id": "me"
-        },
-        {
-         "id": "food"
-        }
-       ],
-       "player": {
-        "thing": "me"
-       },
-       "clear": "food"
-      }
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "tap actions need v3",
-  "expect": "version",
-  "spec": {
-   "v": 2,
-   "size": "medium",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "hi"
-     }
-    ],
-    "tap": {
-     "do": "open"
     }
-   }
-  }
- },
- {
-  "name": "sheet without content",
-  "expect": "tap",
-  "spec": {
-   "v": 3,
-   "size": "medium",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "hi"
-     }
-    ],
-    "tap": {
-     "do": "sheet"
+  },
+  {
+    "name": "image src that is a link",
+    "expect": "image_src",
+    "spec": {
+      "v": 2,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "image",
+            "src": "https://example.com/a.png"
+          }
+        ]
+      }
     }
-   }
-  }
- },
- {
-  "name": "app without a target",
-  "expect": "tap",
-  "spec": {
-   "v": 3,
-   "size": "medium",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "hi"
-     }
-    ],
-    "tap": {
-     "do": "app",
-     "title": "Music"
+  },
+  {
+    "name": "gradient with one colour",
+    "expect": "gradient",
+    "spec": {
+      "v": 2,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "Hi"
+          }
+        ],
+        "gradient": {
+          "colors": [
+            "#FF0000"
+          ]
+        }
+      }
     }
-   }
-  }
- },
- {
-  "name": "app with a web scheme",
-  "expect": "tap",
-  "spec": {
-   "v": 3,
-   "size": "medium",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "hi"
-     }
-    ]
-   },
-   "tap": {
-    "do": "app",
-    "ios": "https"
-   }
-  }
- },
- {
-  "name": "app with a bad package",
-  "expect": "tap",
-  "spec": {
-   "v": 3,
-   "size": "medium",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "text",
-      "value": "hi"
-     }
-    ],
-    "tap": {
-     "do": "app",
-     "android": "spotify"
+  },
+  {
+    "name": "bad gradient colour",
+    "expect": "color",
+    "spec": {
+      "v": 2,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "Hi"
+          }
+        ],
+        "gradient": {
+          "colors": [
+            "#FF0000",
+            "red"
+          ]
+        }
+      }
     }
-   }
+  },
+  {
+    "name": "border width out of range",
+    "expect": "range",
+    "spec": {
+      "v": 2,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "Hi"
+          }
+        ],
+        "border": "fg",
+        "borderWidth": 9
+      }
+    }
+  },
+  {
+    "name": "text size out of range",
+    "expect": "range",
+    "spec": {
+      "v": 2,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "Hi",
+            "size": 400
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "too many progress segments",
+    "expect": "range",
+    "spec": {
+      "v": 2,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "progress",
+            "value": "0.5",
+            "segments": 99
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "tap actions need v3",
+    "expect": "version",
+    "spec": {
+      "v": 2,
+      "size": "medium",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "hi"
+          }
+        ],
+        "tap": {
+          "do": "open"
+        }
+      }
+    }
+  },
+  {
+    "name": "sheet without content",
+    "expect": "tap",
+    "spec": {
+      "v": 3,
+      "size": "medium",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "hi"
+          }
+        ],
+        "tap": {
+          "do": "sheet"
+        }
+      }
+    }
+  },
+  {
+    "name": "app without a target",
+    "expect": "tap",
+    "spec": {
+      "v": 3,
+      "size": "medium",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "hi"
+          }
+        ],
+        "tap": {
+          "do": "app",
+          "title": "Music"
+        }
+      }
+    }
+  },
+  {
+    "name": "app with a web scheme",
+    "expect": "tap",
+    "spec": {
+      "v": 3,
+      "size": "medium",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "hi"
+          }
+        ]
+      },
+      "tap": {
+        "do": "app",
+        "ios": "https"
+      }
+    }
+  },
+  {
+    "name": "app with a bad package",
+    "expect": "tap",
+    "spec": {
+      "v": 3,
+      "size": "medium",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "hi"
+          }
+        ],
+        "tap": {
+          "do": "app",
+          "android": "spotify"
+        }
+      }
+    }
+  },
+  {
+    "name": "action tap without a name",
+    "expect": "tap",
+    "spec": {
+      "v": 3,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "Hi"
+          }
+        ],
+        "tap": {
+          "do": "action"
+        }
+      }
+    }
+  },
+  {
+    "name": "action tap with a bad name",
+    "expect": "tap",
+    "spec": {
+      "v": 3,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "Hi"
+          }
+        ],
+        "tap": {
+          "do": "action",
+          "name": "go home"
+        }
+      }
+    }
+  },
+  {
+    "name": "action args that are not an object",
+    "expect": "tap",
+    "spec": {
+      "v": 3,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "Hi"
+          }
+        ],
+        "tap": {
+          "do": "action",
+          "name": "add",
+          "args": "[1,2]"
+        }
+      }
+    }
+  },
+  {
+    "name": "action args that are not JSON",
+    "expect": "tap",
+    "spec": {
+      "v": 3,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "Hi"
+          }
+        ],
+        "tap": {
+          "do": "action",
+          "name": "add",
+          "args": "{oops"
+        }
+      }
+    }
+  },
+  {
+    "name": "action tap with a title",
+    "expect": "tap",
+    "spec": {
+      "v": 3,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "Hi"
+          }
+        ],
+        "tap": {
+          "do": "action",
+          "name": "add",
+          "title": "Add"
+        }
+      }
+    }
+  },
+  {
+    "name": "name on a sheet tap",
+    "expect": "tap",
+    "spec": {
+      "v": 3,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "Hi"
+          }
+        ],
+        "tap": {
+          "do": "sheet",
+          "title": "Hi",
+          "name": "add"
+        }
+      }
+    }
+  },
+  {
+    "name": "action tap in a v2 spec",
+    "expect": "version",
+    "spec": {
+      "v": 2,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "text",
+            "value": "Hi"
+          }
+        ],
+        "tap": {
+          "do": "action",
+          "name": "add"
+        }
+      }
+    }
+  },
+  {
+    "name": "board palette with progress",
+    "expect": "grid",
+    "spec": {
+      "v": 3,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "grid",
+            "rows": 2,
+            "cols": 2,
+            "progress": "0.5",
+            "colors": [
+              "accent"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "board value past the palette",
+    "expect": "range",
+    "spec": {
+      "v": 3,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "grid",
+            "rows": 2,
+            "cols": 2,
+            "values": [
+              0,
+              1,
+              3
+            ],
+            "colors": [
+              "accent",
+              "fg"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "board value that is not whole",
+    "expect": "range",
+    "spec": {
+      "v": 3,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "grid",
+            "rows": 2,
+            "cols": 2,
+            "values": [
+              0,
+              1.5
+            ],
+            "colors": [
+              "accent",
+              "fg"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "board with nine colours",
+    "expect": "grid",
+    "spec": {
+      "v": 3,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "grid",
+            "rows": 2,
+            "cols": 2,
+            "values": [
+              1
+            ],
+            "colors": [
+              "accent",
+              "accent",
+              "accent",
+              "accent",
+              "accent",
+              "accent",
+              "accent",
+              "accent",
+              "accent"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "board palette with a bad colour",
+    "expect": "color",
+    "spec": {
+      "v": 3,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "grid",
+            "rows": 2,
+            "cols": 2,
+            "values": [
+              1
+            ],
+            "colors": [
+              "orange"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "board palette in a v2 spec",
+    "expect": "version",
+    "spec": {
+      "v": 2,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "grid",
+            "rows": 2,
+            "cols": 2,
+            "values": [
+              1
+            ],
+            "colors": [
+              "accent"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "v3 tree nine levels deep",
+    "expect": "depth",
+    "spec": {
+      "v": 3,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "column",
+            "children": [
+              {
+                "type": "column",
+                "children": [
+                  {
+                    "type": "column",
+                    "children": [
+                      {
+                        "type": "column",
+                        "children": [
+                          {
+                            "type": "column",
+                            "children": [
+                              {
+                                "type": "column",
+                                "children": [
+                                  {
+                                    "type": "column",
+                                    "children": [
+                                      {
+                                        "type": "text",
+                                        "value": "Hi"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "v3 tree with 91 nodes",
+    "expect": "node_count",
+    "spec": {
+      "v": 3,
+      "size": "small",
+      "root": {
+        "type": "column",
+        "children": [
+          {
+            "type": "column",
+            "children": [
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              }
+            ]
+          },
+          {
+            "type": "column",
+            "children": [
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              }
+            ]
+          },
+          {
+            "type": "column",
+            "children": [
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              }
+            ]
+          },
+          {
+            "type": "column",
+            "children": [
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              }
+            ]
+          },
+          {
+            "type": "column",
+            "children": [
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              }
+            ]
+          },
+          {
+            "type": "column",
+            "children": [
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              }
+            ]
+          },
+          {
+            "type": "column",
+            "children": [
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              }
+            ]
+          },
+          {
+            "type": "column",
+            "children": [
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              }
+            ]
+          },
+          {
+            "type": "column",
+            "children": [
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              },
+              {
+                "type": "text",
+                "value": "Hi"
+              }
+            ]
+          }
+        ]
+      }
+    }
   }
- },
- {
-  "name": "html needs v3",
-  "expect": "version",
-  "spec": {
-   "v": 2,
-   "size": "medium",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "html",
-      "html": "<p>hi</p>"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "html with a script tag",
-  "expect": "html",
-  "spec": {
-   "v": 3,
-   "size": "medium",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "html",
-      "html": "<script>alert(1)</script>"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "html that loads the network",
-  "expect": "html",
-  "spec": {
-   "v": 3,
-   "size": "medium",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "html",
-      "html": "<p>x</p>",
-      "js": "fetch('/x')"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "html with a link",
-  "expect": "html",
-  "spec": {
-   "v": 3,
-   "size": "medium",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "html",
-      "html": "<img src=\"https://x.test/a.png\">"
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "two html nodes",
-  "expect": "html",
-  "spec": {
-   "v": 3,
-   "size": "large",
-   "root": {
-    "type": "column",
-    "children": [
-     {
-      "type": "html",
-      "html": "<p>a</p>"
-     },
-     {
-      "type": "html",
-      "html": "<p>b</p>"
-     }
-    ]
-   }
-  }
- }
 ]

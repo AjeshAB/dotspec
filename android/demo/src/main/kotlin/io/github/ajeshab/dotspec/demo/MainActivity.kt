@@ -25,11 +25,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import io.github.ajeshab.dotspec.compose.DotSpecPreview
-import io.github.ajeshab.dotspec.glance.AndroidDevice
+import io.github.ajeshab.dotspec.compose.JsWidgetPreview
+import io.github.ajeshab.dotspec.glance.AndroidSystemInfo
+import io.github.ajeshab.dotspec.js.WidgetQuote
+import io.github.ajeshab.dotspec.js.WidgetRuntime
+import io.github.ajeshab.dotspec.js.WidgetWeather
+import io.github.ajeshab.dotspec.quickjs.QuickJsEngineFactory
 import kotlinx.coroutines.delay
 
-/** A gallery of every bundled sample, drawn with the Compose preview renderer. */
+/** A gallery of every bundled sample, live: buttons work and games play. */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,11 +48,12 @@ private fun Gallery() {
     val context = LocalContext.current
     val samples = remember { Samples.all(context) }
     val photo = remember { DemoPhoto.bitmap.asImageBitmap() }
-    var device by remember { mutableStateOf(AndroidDevice.snapshot(context)) }
+    val runtime = remember { WidgetRuntime(QuickJsEngineFactory) }
+    var system by remember { mutableStateOf(AndroidSystemInfo.read(context)) }
     LaunchedEffect(Unit) {
         while (true) {
-            delay(15_000)
-            device = AndroidDevice.snapshot(context)
+            delay(30_000)
+            system = AndroidSystemInfo.read(context)
         }
     }
     LazyColumn(
@@ -58,17 +63,23 @@ private fun Gallery() {
     ) {
         item {
             Text(
-                "DotSpec samples. Add the DotSpec widgets to your home screen and tap one to switch designs.",
+                "DotSpec samples, written in JavaScript. Add the DotSpec widgets to your home screen and tap one to switch designs.",
                 color = Color(0xFFCCCCCC),
             )
         }
         items(samples, key = { it.file }) { sample ->
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(sample.title, color = Color.White, style = MaterialTheme.typography.titleSmall)
-                DotSpecPreview(
-                    spec = sample.spec,
-                    device = device,
+                JsWidgetPreview(
+                    source = sample.source,
+                    size = sample.size,
+                    runtime = runtime,
                     modifier = Modifier.padding(top = 2.dp),
+                    system = system,
+                    weather = WidgetWeather(27, 31, 24, "Partly cloudy", "cloud", "Demo city"),
+                    quote = WidgetQuote("Small steps every day.", "DotSpec demo"),
+                    interactive = true,
+                    platform = "android",
                     images = { photo },
                 )
             }

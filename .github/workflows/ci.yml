@@ -15,8 +15,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  js:
+    name: JavaScript runtime and samples
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: The Kotlin and Swift copies of the runtime are up to date
+        run: node js/build.mjs --check
+      - name: Check every sample (sizes, dark mode, larger text, days ahead, taps, ticks)
+        run: node js/check.mjs samples/*.js
+
   kotlin:
-    name: Kotlin core and Compose previews
+    name: Kotlin core, QuickJS runtime and Compose previews
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -26,12 +40,10 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Check the JSON Schema is up to date
-        run: |
-          ./gradlew :dotspec-core:generateJsonSchema
-          git diff --exit-code schema/
-      - name: Core tests (validator, resolver, samples, conformance)
+      - name: Core tests (validator, resolver, conformance)
         run: ./gradlew :dotspec-core:jvmTest --stacktrace
+      - name: JavaScript widgets in QuickJS (samples, params, actions, limits, old JSON)
+        run: ./gradlew :dotspec-quickjs:jvmTest --stacktrace
       - name: Render every sample with the Compose preview renderer
         run: ./gradlew :dotspec-compose:desktopTest --stacktrace
       - uses: actions/upload-artifact@v4
@@ -63,7 +75,7 @@ jobs:
           path: android/demo/build/outputs/apk/debug/*.apk
 
   rust:
-    name: Rust validator
+    name: Rust validator and widget checker
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -80,7 +92,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Swift tests (validator, resolver, samples, conformance)
+      - name: Swift tests (validator, resolver, JavaScriptCore runtime, samples, conformance)
         run: swift test
       - uses: actions/setup-java@v4
         with:

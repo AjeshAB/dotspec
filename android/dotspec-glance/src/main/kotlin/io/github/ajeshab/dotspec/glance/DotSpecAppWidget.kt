@@ -25,10 +25,7 @@ import androidx.glance.unit.ColorProvider
 import io.github.ajeshab.dotspec.DeviceSnapshot
 import io.github.ajeshab.dotspec.ContainerNode
 import io.github.ajeshab.dotspec.DotSpec
-import io.github.ajeshab.dotspec.GameMove
-import io.github.ajeshab.dotspec.GameState
 import io.github.ajeshab.dotspec.ImageNode
-import io.github.ajeshab.dotspec.HtmlNode
 import io.github.ajeshab.dotspec.TapAction
 import io.github.ajeshab.dotspec.Node
 
@@ -70,15 +67,6 @@ abstract class DotSpecAppWidget : GlanceAppWidget() {
     /** What a tap does. Null makes the widget ignore taps. */
     open fun onClick(context: Context, id: GlanceId): Action? = null
 
-    /** The saved game for this placed widget's game node, if the spec has one. */
-    open suspend fun game(context: Context, id: GlanceId): GameState? = null
-
-    /**
-     * What a game button does. Return an action (usually actionRunCallback) that steps the
-     * saved game with Games.step and calls update; null leaves the buttons inactive.
-     */
-    open fun gameAction(context: Context, id: GlanceId): ((GameMove) -> Action)? = null
-
     /**
      * What a v3 tap action does: usually a launch of your own activity with the action as
      * extras, which then shows the sheet or opens the other app. Null leaves taps to [onClick].
@@ -89,14 +77,12 @@ abstract class DotSpecAppWidget : GlanceAppWidget() {
         val spec = loadSpec(context, id)
         val device = device(context)
         val click = onClick(context, id)
-        val game = spec?.let { game(context, id) }
-        val gameAction = gameAction(context, id)
         val tapAction = tapAction(context, id)
         val images = buildMap<String, Bitmap> {
             spec?.root?.let { root -> imageKeys(root).forEach { key -> image(context, key)?.let { put(key, it) } } }
         }
         provideContent {
-            if (spec == null) Empty(click) else DotSpecGlanceRenderer(context, spec, device, click, images, game, gameAction, tapAction).Content()
+            if (spec == null) Empty(click) else DotSpecGlanceRenderer(context, spec, device, click, images, tapAction).Content()
         }
     }
 
@@ -115,7 +101,6 @@ abstract class DotSpecAppWidget : GlanceAppWidget() {
 
     private fun imageKeys(node: Node): Set<String> = when (node) {
         is ImageNode -> setOf(node.src)
-        is HtmlNode -> setOf("html")
         is ContainerNode -> node.children.flatMapTo(mutableSetOf()) { imageKeys(it) }
         else -> emptySet()
     }

@@ -16,10 +16,10 @@ struct SampleEntity: AppEntity {
         DisplayRepresentation(title: "\(title)", subtitle: "\(size.capitalized)")
     }
 
-    init(_ entry: CatalogEntry) {
-        id = entry.id
-        title = entry.title
-        size = entry.spec.size.rawValue
+    init(_ file: JSWidgetFile) {
+        id = file.id
+        title = file.title
+        size = file.size?.rawValue ?? "small"
     }
 }
 
@@ -34,7 +34,14 @@ struct SampleQuery: EntityQuery {
 }
 
 enum Samples {
-    static let all = SpecCatalog.bundled(folder: "samples")
+    static let all = JSWidgetCatalog.bundled(folder: "samples")
+    static let store = JSWidgetStateStore()
+
+    /// The chosen sample, or the first sample of this widget's size when none is chosen.
+    static func file(_ id: String?, family: WidgetFamily) -> JSWidgetFile? {
+        if let id, let chosen = all.first(where: { $0.id == id }) { return chosen }
+        return all.first(where: { $0.size == WidgetSize(family) })
+    }
 }
 
 struct PickDesign: WidgetConfigurationIntent {
@@ -45,66 +52,91 @@ struct PickDesign: WidgetConfigurationIntent {
     var design: SampleEntity?
 }
 
+/// A button on the home screen: runs the widget's JavaScript action, saves its state, redraws.
+struct RunWidgetAction: AppIntent {
+    static var title: LocalizedStringResource = "Run widget action"
+    static var isDiscoverable = false
+
+    @Parameter(title: "Widget") var widget: String
+    @Parameter(title: "Size") var size: String
+    @Parameter(title: "Action") var name: String
+    @Parameter(title: "Arguments") var args: String
+
+    init() {}
+    init(widget: String, size: WidgetSize, name: String, args: String?) {
+        self.widget = widget; self.size = size.rawValue; self.name = name; self.args = args ?? "{}"
+    }
+
+    func perform() async throws -> some IntentResult {
+        guard let file = Samples.all.first(where: { $0.id == widget }) else { return .result() }
+        try await JSHomeWidget.run(source: file.source, id: "\(widget)-\(size)", size: WidgetSize(rawValue: size) ?? .small,
+                                   name: name, args: args, store: Samples.store, system: IOSSystemInfo.current())
+        return .result()
+    }
+}
+
 struct DemoEntry: TimelineEntry {
     let date: Date
+    let id: String?
     let spec: DotSpec?
-    let device: DeviceSnapshot
+    let problem: String?
 }
 
 struct DemoProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> DemoEntry {
-        entry(for: nil, family: context.family, at: .now, battery: nil)
+        DemoEntry(date: .now, id: nil, spec: nil, problem: nil)
     }
 
     func snapshot(for configuration: PickDesign, in context: Context) async -> DemoEntry {
-        let battery = await Self.battery()
-        return entry(for: configuration.design?.id, family: context.family, at: .now, battery: battery)
+        entries(configuration, context.family).first ?? placeholder(in: context)
     }
 
     func timeline(for configuration: PickDesign, in context: Context) async -> Timeline<DemoEntry> {
-        let id = configuration.design?.id
-        let spec = spec(for: id, family: context.family)
-        let battery = await Self.battery()
-        let entries = DotSpecTimeline.entryDates(for: spec).map { date in
-            entry(for: id, family: context.family, at: date, battery: battery)
-        }
-        return Timeline(entries: entries, policy: .atEnd)
+        Timeline(entries: entries(configuration, context.family), policy: .atEnd)
     }
 
-    /// Battery level and charging state, read once per timeline.
-    private static func battery() async -> (level: Int?, charging: Bool) {
-        await MainActor.run {
-            let now = DeviceSnapshot.current()
-            return (now.batteryLevel, now.charging)
-        }
-    }
-
-    /// The chosen sample, or the first sample of this widget's size when none is chosen.
-    private func spec(for id: String?, family: WidgetFamily) -> DotSpec? {
-        if let id, let chosen = Samples.all.first(where: { $0.id == id }) { return chosen.spec }
-        return Samples.all.first(where: { $0.spec.size == WidgetSize(family) })?.spec
-    }
-
-    private func entry(for id: String?, family: WidgetFamily, at date: Date, battery: (level: Int?, charging: Bool)?) -> DemoEntry {
+    private func entries(_ configuration: PickDesign, _ family: WidgetFamily) -> [DemoEntry] {
+        guard let file = Samples.file(configuration.design?.id, family: family) else { return [] }
+        let size = WidgetSize(family)
         // The demo has no weather service, so it shows fixed sample values.
-        let device = DeviceSnapshot(
-            now: date, zone: .current,
-            batteryLevel: battery?.level, charging: battery?.charging ?? false,
-            weather: .demo, quote: .demo
-        )
-        return DemoEntry(date: date, spec: spec(for: id, family: family), device: device)
+        return JSHomeWidget.entries(
+            source: file.source, size: size, state: Samples.store.state(for: "\(file.id)-\(size.rawValue)"),
+            system: IOSSystemInfo.current(),
+            weather: WidgetWeather(temp: 29, high: 31, low: 24, condition: "Light rain", icon: "rain", place: "Kochi"),
+            quote: WidgetQuote(text: "Small steps every day add up.", author: "DotSpec")
+        ).map { DemoEntry(date: $0.date, id: file.id, spec: $0.spec, problem: $0.problem) }
     }
 }
 
 struct DemoWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "DotSpecDemo", intent: PickDesign.self, provider: DemoProvider()) { entry in
-            DotSpecWidgetView(spec: entry.spec, device: entry.device)
+            DemoWidgetView(entry: entry)
         }
         .configurationDisplayName("DotSpec")
         .description("A sample DotSpec design. Edit the widget to pick another.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         .contentMarginsDisabled()
+    }
+}
+
+struct DemoWidgetView: View {
+    let entry: DemoEntry
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        if let spec = entry.spec, let id = entry.id {
+            let size = WidgetSize(family)
+            DotSpecView(spec: spec, device: DeviceSnapshot(now: entry.date), actionButton: { tap, label in
+                AnyView(Button(intent: RunWidgetAction(widget: id, size: size, name: tap.name ?? "", args: tap.args)) { label }
+                    .buttonStyle(.plain))
+            })
+            .containerBackground(for: .widget) { Color(dot: spec.theme.bg, spec.theme) }
+        } else {
+            Text(entry.problem ?? "Choose a design")
+                .font(.caption).foregroundStyle(.secondary).padding()
+                .containerBackground(for: .widget) { Color.gray.opacity(0.15) }
+        }
     }
 }
 

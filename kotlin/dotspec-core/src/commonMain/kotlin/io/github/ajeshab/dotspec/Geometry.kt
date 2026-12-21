@@ -57,11 +57,27 @@ object Geometry {
     fun gridLevels(node: GridNode, resolver: BindingResolver?): List<Float> {
         val cells = node.rows * node.cols
         val values = node.values
-        if (values != null) return List(cells) { i -> (values.getOrNull(i) ?: 0.0).coerceIn(0.0, 1.0).toFloat() }
+        if (values != null) {
+            if (node.colors != null) return List(cells) { i -> if ((values.getOrNull(i) ?: 0.0) > 0.0) 1f else 0f }
+            return List(cells) { i -> (values.getOrNull(i) ?: 0.0).coerceIn(0.0, 1.0).toFloat() }
+        }
         val p = node.progress ?: return List(cells) { 0f }
         val fraction = resolver?.fraction(p) ?: (p.toFloatOrNull() ?: 0f)
         val lit = (fraction.coerceIn(0f, 1f) * cells).roundToInt()
         return List(cells) { if (it < lit) 1f else 0f }
+    }
+
+    /**
+     * For a grid with a palette (a game board): each cell's colour, 0 for an empty cell and k for
+     * colors[k - 1]. Null for grids without one.
+     */
+    fun gridColors(node: GridNode): IntArray? {
+        val palette = node.colors ?: return null
+        val values = node.values.orEmpty()
+        return IntArray(node.rows * node.cols) { i ->
+            val v = (values.getOrNull(i) ?: 0.0).roundToInt()
+            if (v < 0 || v > palette.size) 0 else v
+        }
     }
 
     /** Size of a grid node in dp. */

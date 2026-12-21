@@ -20,7 +20,6 @@ public enum Versions {
             case .grid: out.append(Feature(path: path, what: "grid nodes"))
             case .dotmatrix: out.append(Feature(path: path, what: "dotmatrix nodes"))
             case .clock: out.append(Feature(path: path, what: "clock nodes"))
-            case .game: out.append(Feature(path: path, what: "game nodes"))
             case .image: out.append(Feature(path: path, what: "image nodes"))
             case .text(let t):
                 if t.weight != nil { f("weight") }
@@ -52,12 +51,11 @@ public enum Versions {
         return out
     }
 
-    /// Every v3 feature the spec uses: game rules, html nodes and tap actions. Empty means v2 is enough.
+    /// Every v3 feature the spec uses: grid palettes and tap actions. Empty means v2 is enough.
     public static func v3Features(_ spec: DotSpec) -> [Feature] {
         var out: [Feature] = []
         func visit(_ node: Node, _ path: String) {
-            if case .game(let g) = node, g.rules != nil { out.append(Feature(path: "\(path).rules", what: "game rules")) }
-            if case .html = node { out.append(Feature(path: path, what: "html nodes")) }
+            if case .grid(let g) = node, g.colors != nil { out.append(Feature(path: "\(path).colors", what: "grid palettes")) }
             if let c = node.container {
                 if c.tap != nil { out.append(Feature(path: "\(path).tap", what: "tap actions")) }
                 for (i, child) in c.children.enumerated() { visit(child, "\(path).children[\(i)]") }
@@ -218,11 +216,22 @@ public enum Geometry {
     public static func gridLevels(_ node: GridNode, fraction: (String) -> Double) -> [Double] {
         let cells = Swift.max(node.rows * node.cols, 0)
         if let values = node.values {
+            if node.colors != nil { return (0..<cells).map { i in i < values.count && values[i] > 0 ? 1 : 0 } }
             return (0..<cells).map { i in i < values.count ? Swift.min(Swift.max(values[i], 0), 1) : 0 }
         }
         guard let p = node.progress else { return Array(repeating: 0, count: cells) }
         let lit = Int((Swift.min(Swift.max(fraction(p), 0), 1) * Double(cells)).rounded())
         return (0..<cells).map { $0 < lit ? 1 : 0 }
+    }
+
+    /// For a grid with a palette (a board): each cell's colour, 0 for empty and k for colors[k - 1].
+    public static func gridColors(_ node: GridNode) -> [Int]? {
+        guard let palette = node.colors else { return nil }
+        let values = node.values ?? []
+        return (0..<Swift.max(node.rows * node.cols, 0)).map { i in
+            let v = i < values.count ? Int(values[i].rounded()) : 0
+            return v < 0 || v > palette.count ? 0 : v
+        }
     }
 
     public static func litSegments(_ count: Int, _ fraction: Double) -> Int {

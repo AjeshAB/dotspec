@@ -1,2 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- JavaScript widgets can read whether the phone is online and on Wi-Fi. A normal
+         permission: granted at install, nothing to ask. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application>
+        <!-- Redraws a JavaScript widget at the moments its timeline asks for. -->
+        <receiver
+            android:name="io.github.ajeshab.dotspec.glance.JsTimelineReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

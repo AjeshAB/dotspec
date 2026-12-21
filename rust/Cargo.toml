@@ -3,11 +3,11 @@ name = "dotspec"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.80"
-description = "DotSpec v1: validate JSON home-screen widget specs (the server side of the DotSpec engine)."
+description = "DotSpec: check JavaScript home-screen widgets and validate the trees they draw (the server side of the DotSpec engine)."
 license = "Apache-2.0"
 repository = "https://github.com/AjeshAB/dotspec"
 readme = "README.md"
-keywords = ["widget", "json", "android", "ios", "validation"]
+keywords = ["widget", "javascript", "android", "ios", "validation"]
 categories = ["parser-implementations"]
 
 [dependencies]
@@ -16,3 +16,9 @@ chrono-tz = "0.10"
 regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+rquickjs = { version = "0.15", optional = true }
+
+[features]
+default = ["js"]
+# Runs JavaScript widgets in QuickJS (built from C with the cc crate).
+js = ["dep:rquickjs"]

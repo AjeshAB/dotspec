@@ -45,6 +45,7 @@ kotlin {
             dependencies {
                 implementation(kotlin("test"))
                 implementation(compose.desktop.currentOs)
+                implementation(project(":dotspec-quickjs"))
             }
         }
         all { languageSettings.optIn("kotlin.time.ExperimentalTime") }

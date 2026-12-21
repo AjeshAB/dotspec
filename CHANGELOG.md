@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.2.0 (unreleased)
+
+Widgets are JavaScript now. This replaces the JSON widget format.
+
+- One runtime, `js/dotspec.js`, for every platform: `widget({...})` with Compose-style UI
+  (`Column`, `Row`, `Box`, `Text`, `ProgressRing`, `Chart`, `Board`, `TextClock`, `Button` and
+  more, with `Modifier` chains), editor params (`Param.text`, `color`, `toggle`, `number`,
+  `choice`, `date`, `zone`, `icon`), state and actions, `load` with `fetch` limited to declared
+  hosts, and `timeline`.
+- Phone data through `uses`: battery, storage, memory, network, power, device, and on Android
+  ringer mode, next alarm and Do Not Disturb.
+- Engines: QuickJS (`dotspec-quickjs`, JVM and Android) with memory, stack and time
+  limits and cached bytecode; JavaScriptCore on iOS (`JSWidgetSession`); QuickJS in Rust
+  (`dotspec::js`) to check widgets on servers.
+- Android: `JsAppWidget` and `JsWidgets` cache trees per size, run buttons through
+  `ActionCallback` and redraw at `timeline` moments. iOS: `JSHomeWidget` builds timelines and
+  runs App Intent buttons; `JSWidgetView` runs widgets live in apps. Compose:
+  `JsWidgetPreview`.
+- Trees: tap `action`, grid colour palettes, and v3 limits of 80 nodes and depth 8.
+- Removed: JSON widgets as a format, the `game` node and its rules engine, the `html` node,
+  auto-fix, spec edits and the JSON Schemas. `js/legacy.js` converts old JSON widgets to
+  JavaScript; games and html pages become a note.
+- 41 JavaScript samples, including snake, tic-tac-toe and 2048.
+
 ## 0.1.0 (unreleased)
 
 First public version.

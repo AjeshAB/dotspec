@@ -19,7 +19,6 @@ object Versions {
                 is DotMatrixNode -> out += Feature(path, "dotmatrix nodes")
                 is ClockNode -> out += Feature(path, "clock nodes")
                 is ImageNode -> out += Feature(path, "image nodes")
-                is GameNode -> out += Feature(path, "game nodes")
                 is TextNode -> {
                     if (node.weight != null) f("weight")
                     if (node.size != null) f("size")
@@ -55,8 +54,7 @@ object Versions {
     fun v3Features(spec: DotSpec): List<Feature> {
         val out = mutableListOf<Feature>()
         fun visit(node: Node, path: String) {
-            if (node is GameNode && node.rules != null) out += Feature("$path.rules", "game rules")
-            if (node is HtmlNode) out += Feature(path, "html nodes")
+            if (node is GridNode && node.colors != null) out += Feature("$path.colors", "grid palettes")
             if (node is ContainerNode && node.tap != null) out += Feature("$path.tap", "tap actions")
             if (node is ContainerNode) node.children.forEachIndexed { i, c -> visit(c, "$path.children[$i]") }
         }
@@ -70,7 +68,12 @@ object Versions {
         if (v3Features(spec).isNotEmpty()) return 3
         if (v2Features(spec).isNotEmpty()) return 2
         var count = 0
-        spec.root.walk { _, _ -> count++ }
-        return if (count > Limits.MAX_NODES) 2 else 1
+        var depth = 0
+        spec.root.walk { _, d -> count++; if (d > depth) depth = d }
+        return when {
+            count > Limits.MAX_NODES_V2 || depth > Limits.MAX_DEPTH -> 3
+            count > Limits.MAX_NODES -> 2
+            else -> 1
+        }
     }
 }
