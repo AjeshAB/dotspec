@@ -172,7 +172,8 @@ class WidgetSession internal constructor(
     private suspend fun load(code: String, file: String, cache: BytecodeCache?) {
         if (cache != null) {
             val key = "${engine.bytecodeVersion}:${file}:${code.length}:${hash(code)}"
-            val bytes = cache.get(key) ?: engine.compile(code, file)?.also { cache.put(key, it) }
+            // Compiling parses the script, so a syntax error is thrown here: guard it like a run.
+            val bytes = cache.get(key) ?: guard(limits.callTimeoutMs) { engine.compile(code, file) }?.also { cache.put(key, it) }
             if (bytes != null) {
                 guard(limits.callTimeoutMs) { engine.evalCompiled(bytes) }
                 return
@@ -194,7 +195,7 @@ class WidgetSession internal constructor(
         throw e
     } catch (e: Exception) {
         if (e is kotlinx.coroutines.CancellationException) throw e
-        throw WidgetScriptException(e.message?.lineSequence()?.firstOrNull()?.take(300) ?: "The widget's script failed.", e)
+        throw WidgetScriptException(scriptError(e.message), e)
     }
 
     /** Draws one size. The tree is validated before it is returned. */
@@ -308,3 +309,20 @@ class WidgetSession internal constructor(
         }
     }
 }
+
+/**
+ * One readable line for an engine error: its first line, plus where it happened in the widget's
+ * own script when the engine's stack says so, like
+ * "SyntaxError: expecting ')' (widget.js line 67, column 7)". People editing code and the AI
+ * maker's retry both need the line; frames in the runtime (dotspec.js) are left out.
+ */
+internal fun scriptError(message: String?): String {
+    val lines = message?.lines().orEmpty().map { it.trim() }.filter { it.isNotEmpty() }
+    val head = lines.firstOrNull()?.take(300) ?: return "The widget's script failed."
+    if (WIDGET_FILE in head) return head
+    val at = lines.drop(1).firstNotNullOfOrNull { WIDGET_FRAME.find(it) } ?: return head
+    return "$head ($WIDGET_FILE line ${at.groupValues[1]}, column ${at.groupValues[2]})"
+}
+
+private const val WIDGET_FILE = "widget.js"
+private val WIDGET_FRAME = Regex("""widget\.js:(\d+):(\d+)""")

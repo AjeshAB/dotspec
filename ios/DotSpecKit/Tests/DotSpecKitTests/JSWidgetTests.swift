@@ -134,6 +134,16 @@ final class JSWidgetTests: XCTestCase {
         XCTAssertNotNil(r.error)
     }
 
+    func testSyntaxErrorsNameTheirLine() {
+        // A missing comma between two children, the kind of slip a small model makes.
+        let broken = "widget({\n  render(ctx) {\n    return Column(\n      Text(\"a\")\n      Text(\"b\"),\n    );\n  },\n});\n"
+        XCTAssertThrowsError(try JSWidgetSession(source: broken)) { error in
+            let text = String(describing: error)
+            XCTAssertTrue(text.contains("SyntaxError"), text)
+            XCTAssertTrue(text.contains("widget.js line 5"), text)
+        }
+    }
+
     func testFetchReachesOnlyListedHosts() async throws {
         final class Host: WidgetHost, @unchecked Sendable {
             var calls: [String] = []
