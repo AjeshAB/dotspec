@@ -2,10 +2,25 @@
 import Foundation
 import JavaScriptCore
 
+/// One request from a widget, already checked: https, an allowed host, safe headers, a small body.
+public struct FetchRequest: Sendable {
+    public var url: URL
+    /// GET or POST.
+    public var method: String
+    public var headers: [String: String]
+    /// The body for POST, at most JSWidgetSession.maxRequestBody characters.
+    public var body: String?
+    public init(url: URL, method: String = "GET", headers: [String: String] = [:], body: String? = nil) {
+        self.url = url; self.method = method; self.headers = headers; self.body = body
+    }
+}
+
 /// What a host lets a widget reach.
 public protocol WidgetHost: Sendable {
-    /// Fetches an https URL whose host the widget declared (checked before this is called).
+    /// Fetches an https URL whose host the widget may reach (checked before this is called).
     func fetch(url: URL, headers: [String: String]) async -> (status: Int, body: String, error: String?)
+    /// Sends a GET or a POST. Hosts that only implement the GET fetch keep working for GET.
+    func fetch(_ request: FetchRequest) async -> (status: Int, body: String, error: String?)
     func log(_ message: String)
 }
 
@@ -13,19 +28,30 @@ public extension WidgetHost {
     func fetch(url: URL, headers: [String: String]) async -> (status: Int, body: String, error: String?) {
         (0, "", "This host gives widgets no network.")
     }
+    func fetch(_ request: FetchRequest) async -> (status: Int, body: String, error: String?) {
+        if request.method == "GET" && request.body == nil { return await fetch(url: request.url, headers: request.headers) }
+        return (0, "", "This host can't send \(request.method) requests for widgets.")
+    }
     func log(_ message: String) {}
 }
 
 /// No network, no logs.
 public struct NoWidgetHost: WidgetHost { public init() {} }
 
-/// Fetches with URLSession: GET only, no redirects to other hosts, small bodies.
+/// Fetches with URLSession: GET or POST, no redirects to other hosts, no cookies, small bodies.
 public struct URLSessionWidgetHost: WidgetHost {
     public init() {}
     public func fetch(url: URL, headers: [String: String]) async -> (status: Int, body: String, error: String?) {
-        var req = URLRequest(url: url, timeoutInterval: 8)
+        await fetch(FetchRequest(url: url, headers: headers))
+    }
+    public func fetch(_ request: FetchRequest) async -> (status: Int, body: String, error: String?) {
+        var req = URLRequest(url: request.url, timeoutInterval: 8)
+        req.httpMethod = request.method
+        req.httpShouldHandleCookies = false
+        req.cachePolicy = .reloadIgnoringLocalCacheData
         req.setValue("DotSpec-Widget", forHTTPHeaderField: "User-Agent")
-        headers.forEach { req.setValue($0.value, forHTTPHeaderField: $0.key) }
+        request.headers.forEach { req.setValue($0.value, forHTTPHeaderField: $0.key) }
+        if let body = request.body { req.httpBody = Data(body.utf8) }
         do {
             let (data, response) = try await URLSession.shared.data(for: req, delegate: NoRedirects())
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
@@ -54,7 +80,11 @@ private final class NoRedirects: NSObject, URLSessionTaskDelegate {
 public final class JSWidgetSession: @unchecked Sendable {
     public static let maxBody = 256 * 1024
     public static let maxFetches = 4
-    private static let blockedHeaders: Set<String> = ["cookie", "authorization", "host", "proxy-authorization"]
+    public static let maxRequestBody = 16 * 1024
+    // Authorization is allowed: widgets send the person's own key (a Param.secret) to their API.
+    private static let blockedHeaders: Set<String> = [
+        "cookie", "host", "proxy-authorization", "content-length", "connection", "transfer-encoding", "te", "upgrade", "trailer",
+    ]
 
     public let info: WidgetInfo
     public var timeout: TimeInterval = 2
@@ -107,7 +137,7 @@ public final class JSWidgetSession: @unchecked Sendable {
         if let failure { throw WidgetScriptError(failure) }
         guard let info else { throw WidgetScriptError("The widget said nothing about itself.") }
         self.info = info
-        box.hosts = info.hosts
+        box.info = info
         box.uses = info.uses
     }
 
@@ -134,7 +164,8 @@ public final class JSWidgetSession: @unchecked Sendable {
         var input = "{}"
         var error: String?
         var host: WidgetHost?
-        var hosts: [String] = []
+        var info: WidgetInfo?
+        var params: [String: JSONValue] = [:]
         var uses: [String] = []
         var fetches = 0
         var queue: DispatchQueue?
@@ -144,20 +175,39 @@ public final class JSWidgetSession: @unchecked Sendable {
             guard let u = URL(string: url), u.scheme == "https", let h = u.host?.lowercased(), u.port == nil || u.port == 443 else {
                 return fail("Widgets fetch https addresses only.")
             }
-            guard hosts.contains(h) else { return fail("\(h) is not in the widget's hosts.") }
+            guard widgetURLHost(url) == h, info?.allowedHosts(params).contains(h) == true else {
+                return fail("\(h) is not one of the hosts this widget may reach.")
+            }
             fetches += 1
             guard fetches <= JSWidgetSession.maxFetches else { return fail("At most \(JSWidgetSession.maxFetches) fetches per load.") }
+            let opts: [String: JSONValue]
+            if case .object(let o)? = JSONValue.parse(options) { opts = o } else { opts = [:] }
+            let method = (opts["method"]?.stringValue ?? "GET").uppercased()
+            guard method == "GET" || method == "POST" else { return fail("Widgets can GET or POST (got \(method)).") }
+            let body = opts["body"]?.stringValue
+            if body != nil && method == "GET" { return fail("A GET request has no body.") }
+            if let body, body.count > JSWidgetSession.maxRequestBody { return fail("A request body is at most \(JSWidgetSession.maxRequestBody) characters.") }
             var headers: [String: String] = [:]
-            if case .object(let o)? = JSONValue.parse(options), case .object(let hs)? = o["headers"] {
-                for (k, v) in hs where !JSWidgetSession.blockedHeaders.contains(k.lowercased()) { headers[k] = v.stringValue ?? "" }
+            if case .object(let hs)? = opts["headers"] {
+                for (k, v) in hs where !JSWidgetSession.blockedHeaders.contains(k.lowercased()) && JSWidgetSession.isHeaderName(k) {
+                    let value = v.stringValue ?? ""
+                    if !value.contains("\r") && !value.contains("\n") { headers[k] = value }
+                }
             }
             let host = self.host ?? NoWidgetHost()
+            let request = FetchRequest(url: u, method: method, headers: headers, body: body)
             Task {
-                let r = await host.fetch(url: u, headers: headers)
+                let r = await host.fetch(request)
                 if let e = r.error { fail(e); return }
                 done(#"{"status":"# + String(r.status) + #","body":"# + JSWidgetSession.quote(String(r.body.prefix(JSWidgetSession.maxBody))) + "}")
             }
         }
+    }
+
+    static func isHeaderName(_ name: String) -> Bool {
+        guard !name.isEmpty, name.count <= 64 else { return false }
+        let allowed = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!#$%&'*+.^_`|~-")
+        return name.allSatisfy { allowed.contains($0) }
     }
 
     // MARK: Entry points
@@ -186,6 +236,7 @@ public final class JSWidgetSession: @unchecked Sendable {
     /// Runs load(), which may fetch; returns the new state.
     public func load(_ input: WidgetInput) async throws -> JSONValue {
         box.fetches = 0
+        box.params = input.params
         return try await callAsync("__dotspec.load()", input: input, extra: [:], wait: 15)
     }
 

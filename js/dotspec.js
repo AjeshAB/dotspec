@@ -23,7 +23,7 @@
  */
 "use strict";
 (function (G) {
-  var RUNTIME_VERSION = 4;
+  var RUNTIME_VERSION = 5;
 
   // ------------------------------------------------------------------------------------------
   // Limits (kept in step with Limits.kt). Values outside them are clamped with a warning, so a
@@ -37,7 +37,9 @@
     cell: [2, 32], cellGap: 12, dotText: 48, dot: [1, 12], dotGap: 6, clock: [32, 240], blur: 24,
     border: [1, 4], children: 10, nodes: 80, depth: 8, palette: 8, sheetRows: 6, state: 65536,
     actionName: /^[A-Za-z_][A-Za-z0-9_]{0,31}$/, args: 256, timeline: 48,
+    longText: 512, fetchBody: 16384, apiData: 24576, picks: 24,
   };
+  var METHODS = ["GET", "POST"];
   var STYLES = ["display", "headline", "title", "body", "caption", "label"];
   var WEIGHTS = ["thin", "light", "regular", "medium", "semibold", "bold", "black"];
   var FONTS = ["sans", "serif", "mono", "condensed", "noto_sans_malayalam", "noto_sans_devanagari", "noto_sans_tamil"];
@@ -58,6 +60,7 @@
   var CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 
   var warnings = null; // collected per call
+  var secretValues = []; // values of Param.secret params in the running call, never drawn
 
   function warn(path, message) {
     if (warnings && warnings.length < 50) warnings.push({ path: path, message: message });
@@ -93,6 +96,9 @@
   function cleanText(path, v, max) {
     var s = v === undefined || v === null ? "" : String(v);
     s = s.replace(CONTROL, "").replace(/\{\{/g, "{ {").replace(/\}\}/g, "} }");
+    for (var i = 0; i < secretValues.length; i++) {
+      if (s.indexOf(secretValues[i]) >= 0) s = s.split(secretValues[i]).join("\u2022\u2022\u2022\u2022");
+    }
     if (URLISH.test(s)) {
       URLISH.lastIndex = 0;
       s = s.replace(URLISH, function (m) { return m.replace(/\./g, "\u2024").replace("://", "\u2236//"); });
@@ -623,20 +629,39 @@
     date: function (d, o) { return mk("date", d === undefined ? "" : String(d), o); },
     zone: function (d, o) { return mk("zone", d === undefined ? "" : String(d), o); },
     icon: function (d, o) { return mk("icon", d === undefined ? "star" : String(d), o); },
+    // A key or token the person types in. Hosts keep it on the phone: it is never published,
+    // shared, sent to an AI or drawn on screen. Its default is always empty.
+    secret: function (d, o) { var p = mk("text", "", o); p.secret = true; if (d !== undefined && d !== "") p.__secretDefault = true; return p; },
+    // An https address the person types in, like their own API. fetch may reach its host.
+    url: function (d, o) { var p = mk("text", d === undefined ? "" : String(d), o); p.format = "url"; return p; },
   };
   function mk(type, d, o) { var p = { __param: true, type: type, "default": d }; o = o || {}; for (var k in o) p[k] = o[k]; return p; }
 
   var PARAM_KEY = /^[a-zA-Z][a-zA-Z0-9_]{0,23}$/;
 
+  var schemaCache = null, schemaFor = null;
   function paramSchema() {
+    if (schemaCache && schemaFor === warnings && warnings !== null) return schemaCache;
     var out = [];
     var ps = def && isObj(def.params) ? def.params : {};
     Object.keys(ps).slice(0, 24).forEach(function (key) {
       var p = ps[key];
-      if (!PARAM_KEY.test(key) || !p || !p.__param) { warn("params." + key, "Params use Param.text, Param.color, Param.toggle, Param.number, Param.choice, Param.date, Param.zone or Param.icon."); return; }
+      if (!PARAM_KEY.test(key) || !p || !p.__param) { warn("params." + key, "Params use Param.text, Param.color, Param.toggle, Param.number, Param.choice, Param.date, Param.zone, Param.icon, Param.secret or Param.url."); return; }
       var s = { key: key, type: p.type, label: cleanText("params." + key + ".label", p.label || key, L.label), "default": p["default"] };
       if (p.help) s.help = cleanText("params." + key + ".help", p.help, L.text);
-      if (p.type === "text") s.max = Math.min(L.text, Math.max(1, Math.round(p.max || 40)));
+      if (p.type === "text") {
+        var long = p.secret || p.format === "url";
+        var cap = long ? L.longText : L.text;
+        s.max = Math.min(cap, Math.max(1, Math.round(p.max || (long ? cap : 40))));
+        if (p.secret) {
+          s.secret = true;
+          s["default"] = "";
+          if (p.__secretDefault) warn("params." + key, "A secret's default is always empty, so no key ships inside a widget.");
+        } else if (p.format === "url") {
+          s.format = "url";
+          if (s["default"] !== "" && !urlHost(s["default"])) { warn("params." + key, "Addresses are https with a domain name, like https://api.example.com/v1 (got " + JSON.stringify(s["default"]) + ")."); s["default"] = ""; }
+        }
+      }
       if (p.type === "number") { s.min = num(p.min) ? p.min : 0; s.max = num(p.max) ? p.max : 100; s.step = num(p.step) && p.step > 0 ? p.step : 1; }
       if (p.type === "choice") {
         var opts = (Array.isArray(p.options) ? p.options : []).slice(0, 12).map(function (o) {
@@ -648,6 +673,7 @@
       if (p.type === "color") s["default"] = color("params." + key, p["default"], "#FF4D2E");
       out.push(s);
     });
+    schemaCache = out; schemaFor = warnings;
     return out;
   }
 
@@ -659,7 +685,10 @@
       var x = v[s.key];
       var d = s["default"];
       switch (s.type) {
-        case "text": out[s.key] = typeof x === "string" ? x.slice(0, s.max) : d; break;
+        case "text":
+          if (s.format === "url") out[s.key] = typeof x === "string" && (x === "" || (x.length <= s.max && urlHost(x))) ? x : d;
+          else out[s.key] = typeof x === "string" ? x.slice(0, s.max) : d;
+          break;
         case "color": out[s.key] = typeof x === "string" && (HEX.test(x) || TOKENS.indexOf(x) >= 0) ? x : d; break;
         case "toggle": out[s.key] = typeof x === "boolean" ? x : !!d; break;
         case "number": out[s.key] = num(x) ? Math.min(s.max, Math.max(s.min, x)) : d; break;
@@ -671,6 +700,109 @@
       }
     });
     return out;
+  }
+
+  /** The lower-case host of an https address with a domain name, or null. No IPs, no local names. */
+  function urlHost(u) {
+    var m = /^https:\/\/([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+)(:443)?([\/?#]|$)/.exec(String(u));
+    if (!m) return null;
+    var h = m[1].toLowerCase();
+    var last = h.slice(h.lastIndexOf(".") + 1);
+    if (!/[a-z]/.test(last) || /(^|\.)(localhost|local|internal|lan|home\.arpa)$/.test(h) || h.length > 80) return null;
+    return h;
+  }
+
+  /** The hosts listed in hosts, checked. */
+  function listedHosts(quiet) {
+    return Array.isArray(def.hosts) ? def.hosts.filter(function (h) {
+      if (typeof h === "string" && /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(h) && h.length <= 80) return true;
+      if (!quiet) warn("hosts", "Hosts are plain domain names like api.example.com (got " + JSON.stringify(h) + ").");
+      return false;
+    }).slice(0, 4) : [];
+  }
+
+  /** The host of a literal api.url, when the widget's api is an object with one. */
+  function apiLiteralHost() {
+    if (!def || !isObj(def.api) || typeof def.api.url !== "string") return null;
+    var u = def.api.url;
+    var m = /^https:\/\/([^\/?#]*)/.exec(u);
+    if (!m || m[1].indexOf("{") >= 0) return null;
+    return urlHost(u);
+  }
+
+  /** Every host fetch may reach in this call: listed hosts, the api's own host and Param.url hosts. */
+  function allowedHosts(params) {
+    var out = listedHosts(true).slice();
+    var a = apiLiteralHost();
+    if (a && out.indexOf(a) < 0) out.push(a);
+    paramSchema().forEach(function (s) {
+      if (s.format !== "url") return;
+      var h = urlHost(params && typeof params[s.key] === "string" ? params[s.key] : s["default"]);
+      if (h && out.indexOf(h) < 0) out.push(h);
+    });
+    return out;
+  }
+
+  /**
+   * A value from JSON by path: pick(json, "data.items[0].name"). "[*]" or ".*" takes every item,
+   * a negative index counts from the end, and "| sum", "| count", "| first", "| last", "| min",
+   * "| max" or "| avg" combine a list. Missing values give the fallback.
+   */
+  function pick(value, path, fallback) {
+    if (path === undefined || path === null) return value === undefined ? fallback : value;
+    var text = String(path);
+    var op = null;
+    var bar = text.lastIndexOf("|");
+    if (bar >= 0) { op = text.slice(bar + 1).trim().toLowerCase(); text = text.slice(0, bar); }
+    text = text.trim().replace(/^\$\.?/, "");
+    var parts = [];
+    var re = /([^.[\]\s]+)|\[\s*(-?\d+|\*|"[^"]*"|'[^']*')\s*\]/g;
+    var m;
+    while ((m = re.exec(text))) {
+      if (m[1] !== undefined) parts.push(m[1]);
+      else parts.push(/^["']/.test(m[2]) ? m[2].slice(1, -1) : m[2]);
+    }
+    var cur = [value];
+    var many = false;
+    parts.forEach(function (part) {
+      var next = [];
+      cur.forEach(function (x) {
+        if (x === null || x === undefined) return;
+        if (part === "*") {
+          many = true;
+          if (Array.isArray(x)) next.push.apply(next, x);
+          else if (isObj(x)) Object.keys(x).forEach(function (k) { next.push(x[k]); });
+        } else if (Array.isArray(x) && /^-?\d+$/.test(part)) {
+          var i = +part;
+          if (i < 0) i += x.length;
+          next.push(x[i]);
+        } else if (part === "length" && (Array.isArray(x) || typeof x === "string")) {
+          next.push(x.length);
+        } else if (typeof x === "object" && Object.prototype.hasOwnProperty.call(x, part)) {
+          next.push(x[part]);
+        } else {
+          next.push(undefined);
+        }
+      });
+      cur = many ? next.filter(function (x) { return x !== undefined; }) : next;
+    });
+    var out = many ? cur : cur[0];
+    if (op) {
+      var list = Array.isArray(out) ? out : out === undefined || out === null ? [] : [out];
+      var nums = list.map(function (x) { return typeof x === "string" && x.trim() !== "" && isFinite(+x) ? +x : x; }).filter(num);
+      switch (op) {
+        case "sum": out = nums.reduce(function (a, b) { return a + b; }, 0); break;
+        case "count": out = list.length; break;
+        case "first": out = list[0]; break;
+        case "last": out = list[list.length - 1]; break;
+        case "min": out = nums.length ? Math.min.apply(null, nums) : undefined; break;
+        case "max": out = nums.length ? Math.max.apply(null, nums) : undefined; break;
+        case "avg": out = nums.length ? nums.reduce(function (a, b) { return a + b; }, 0) / nums.length : undefined; break;
+        case "number": out = typeof out === "string" && out.trim() !== "" && isFinite(+out) ? +out : out; break;
+        default: warn("pick", "Unknown combine " + JSON.stringify(op) + "; use sum, count, first, last, min, max, avg or number.");
+      }
+    }
+    return out === undefined || out === null ? (fallback === undefined ? out : fallback) : out;
   }
 
   // ------------------------------------------------------------------------------------------
@@ -753,7 +885,7 @@
   // Context
 
   var def = null;
-  var current = null; // input of the running call
+  var currentParams = null; // params of the running call, for the hosts fetch may reach
 
   function buildCtx(input) {
     var size = SIZES.indexOf(input.size) >= 0 ? input.size : "small";
@@ -775,13 +907,14 @@
       fontScale: num(input.fontScale) ? input.fontScale : 1,
       platform: typeof input.platform === "string" ? input.platform : "unknown",
       inApp: !!input.inApp,
-      params: resolveParams(input.params),
+      params: (currentParams = resolveParams(input.params)),
       state: input.state !== undefined && input.state !== null ? input.state : clone(def && def.initialState !== undefined ? def.initialState : {}),
       system: system,
       battery: system.battery || null,
       weather: input.weather || null,
       quote: input.quote || null,
       loadError: input.loadError || null,
+      api: null,
       time: makeTime(parts, lang),
       names: NAMES[lang] || NAMES.en,
     };
@@ -792,6 +925,10 @@
       return dayNumber(t.year, t.month, t.day) - dayNumber(ctx.time.year, ctx.time.month, ctx.time.day);
     };
     ctx.daysSince = function (date) { return -ctx.daysUntil(date); };
+    ctx.api = apiView(isObj(ctx.state) && isObj(ctx.state.__api) ? ctx.state.__api : null);
+    secretValues = paramSchema().filter(function (s) { return s.secret; })
+      .map(function (s) { return ctx.params[s.key]; })
+      .filter(function (v) { return typeof v === "string" && v.length >= 4; });
     ctx.nextDate = function (monthDay) {
       // "12-25" -> days until the next 25 December (0 on the day).
       var m = /^(\d{2})-(\d{2})$/.exec(String(monthDay || ""));
@@ -837,6 +974,7 @@
   function inspect() {
     need();
     warnings = [];
+    secretValues = [];
     var sizes = Array.isArray(def.sizes) ? def.sizes.filter(function (s) { return SIZES.indexOf(s) >= 0; }) : [];
     if (!sizes.length) sizes = SIZES.slice();
     var uses = Array.isArray(def.uses) ? def.uses.filter(function (u) {
@@ -844,11 +982,12 @@
       warn("uses", "Unknown capability " + JSON.stringify(u) + "; use " + CAPABILITIES.join(", ") + ".");
       return false;
     }) : [];
-    var hosts = Array.isArray(def.hosts) ? def.hosts.filter(function (h) {
-      if (typeof h === "string" && /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(h) && h.length <= 80) return true;
-      warn("hosts", "Hosts are plain domain names like api.example.com (got " + JSON.stringify(h) + ").");
-      return false;
-    }).slice(0, 4) : [];
+    var hosts = listedHosts(false);
+    var apiHost = apiLiteralHost();
+    if (apiHost && hosts.indexOf(apiHost) < 0) hosts.push(apiHost);
+    var hasApi = def.api !== undefined && def.api !== null;
+    if (hasApi && !isObj(def.api) && typeof def.api !== "function") { warn("api", "api is an object like { url, method, headers, body, pick }, or a function of ctx that returns one."); hasApi = false; }
+    var apiInfo = hasApi ? inspectApi() : undefined;
     var info = {
       runtime: RUNTIME_VERSION,
       name: cleanText("name", def.name || "Widget", L.label),
@@ -857,10 +996,12 @@
       params: paramSchema(),
       uses: uses,
       hosts: hosts,
-      refresh: num(def.refresh) ? Math.max(15, Math.min(1440, Math.round(def.refresh))) : (typeof def.load === "function" ? 60 : 0),
+      api: apiInfo,
+      refresh: num(def.refresh) ? Math.max(15, Math.min(1440, Math.round(def.refresh))) : (typeof def.load === "function" || hasApi ? 60 : 0),
       tick: num(def.tick) ? Math.max(100, Math.min(5000, Math.round(def.tick))) : 0,
       actions: isObj(def.actions) ? Object.keys(def.actions).filter(function (k) { return typeof def.actions[k] === "function" && L.actionName.test(k); }) : [],
-      hasLoad: typeof def.load === "function",
+      hasLoad: typeof def.load === "function" || hasApi,
+      hasApi: hasApi,
       hasTimeline: typeof def.timeline === "function",
       initialState: def.initialState === undefined ? {} : clone(def.initialState),
       warnings: warnings,
@@ -902,8 +1043,11 @@
     if (typeof fn !== "function") throw new Error("No action named " + name + ".");
     var args = input.args;
     if (typeof args === "string") { try { args = JSON.parse(args); } catch (e) { args = {}; } }
+    var before = isObj(ctx.state) ? ctx.state.__api : undefined;
     var r = await fn(ctx, isObj(args) ? args : {});
     if (r !== undefined && isObj(r) && r.state !== undefined) ctx.state = r.state;
+    // The last API response belongs to the host's refresh, not to the action: keep it.
+    if (before !== undefined && isObj(ctx.state) && ctx.state.__api === undefined) ctx.state.__api = before;
     return result({}, ctx);
   }
 
@@ -912,6 +1056,7 @@
     warnings = [];
     var input = readInput();
     var ctx = buildCtx(input);
+    if (def.api !== undefined && def.api !== null) await runApi(ctx);
     if (typeof def.load === "function") await def.load(ctx);
     return result({}, ctx);
   }
@@ -933,15 +1078,33 @@
     return result({ times: times.slice(0, L.timeline) });
   }
 
-  // fetch, only to the hosts the widget declares. The host enforces the same list.
+  // fetch, only to the hosts the widget may reach. The host enforces the same list.
   async function fetchJs(url, options) {
     need();
     if (typeof G.__host.fetch !== "function") throw new Error("This host has no network for widgets.");
     var u = String(url);
-    var m = /^https:\/\/([^\/?#:]+)(?::443)?([\/?#]|$)/.exec(u);
-    var hosts = Array.isArray(def.hosts) ? def.hosts : [];
-    if (!m || hosts.indexOf(m[1].toLowerCase()) < 0) throw new Error("fetch is limited to https on the hosts in hosts: " + hosts.join(", "));
-    var raw = await G.__host.fetch(u, JSON.stringify({ headers: options && isObj(options.headers) ? options.headers : {} }));
+    var o = isObj(options) ? options : {};
+    var method = String(o.method || "GET").toUpperCase();
+    if (METHODS.indexOf(method) < 0) throw new Error("fetch can GET or POST (got " + method + ").");
+    var headers = {};
+    if (isObj(o.headers)) Object.keys(o.headers).forEach(function (k) { if (o.headers[k] !== undefined && o.headers[k] !== null) headers[k] = String(o.headers[k]); });
+    var body = o.body;
+    if (body !== undefined && body !== null) {
+      if (method === "GET") throw new Error("A GET request has no body; use method: \"POST\".");
+      if (typeof body !== "string") {
+        body = JSON.stringify(body);
+        if (!Object.keys(headers).some(function (k) { return k.toLowerCase() === "content-type"; })) headers["Content-Type"] = "application/json";
+      }
+      if (body.length > L.fetchBody) throw new Error("A request body is at most " + L.fetchBody + " characters (got " + body.length + ").");
+    } else {
+      body = undefined;
+    }
+    var host = urlHost(u);
+    var hosts = allowedHosts(currentParams);
+    if (!host || hosts.indexOf(host) < 0) throw new Error("fetch is limited to https on the widget's hosts: " + (hosts.join(", ") || "none"));
+    var opts = { method: method, headers: headers };
+    if (body !== undefined) opts.body = body;
+    var raw = await G.__host.fetch(u, JSON.stringify(opts));
     var r = JSON.parse(raw);
     if (r.error) throw new Error(r.error);
     return {
@@ -949,6 +1112,148 @@
       text: function () { return Promise.resolve(r.body); },
       json: function () { return Promise.resolve(JSON.parse(r.body)); },
     };
+  }
+
+  // ------------------------------------------------------------------------------------------
+  // api: a request the widget describes, run on every refresh before load(). Its response, cut
+  // down by pick, is kept with the widget, so a refresh that fails still shows the last data.
+
+  /** Strings with {name} filled from params and the built-in times. In a URL, values are encoded. */
+  function fillIn(v, vars, forUrl) {
+    return String(v).replace(/\{([A-Za-z][A-Za-z0-9_]{0,23})\}/g, function (m, k) {
+      if (!Object.prototype.hasOwnProperty.call(vars.values, k)) return m;
+      var x = vars.values[k];
+      return forUrl && !vars.raw[k] ? encodeURIComponent(String(x)) : String(x);
+    });
+  }
+
+  function fillDeep(v, vars) {
+    if (typeof v === "string") return fillIn(v, vars, false);
+    if (Array.isArray(v)) return v.map(function (x) { return fillDeep(x, vars); });
+    if (isObj(v)) { var o = {}; Object.keys(v).forEach(function (k) { o[k] = fillDeep(v[k], vars); }); return o; }
+    return v;
+  }
+
+  function iso(ms) { return new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z"); }
+
+  /** What {name} can stand for: each param, plus now, today and the starts of the UTC day and month. */
+  function apiVars(ctx) {
+    var d = new Date(ctx.now);
+    var day = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+    var month = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1);
+    var values = {
+      now: iso(ctx.now), nowUnix: Math.floor(ctx.now / 1000), today: ctx.time.date,
+      dayStart: iso(day), dayStartUnix: day / 1000,
+      weekStart: iso(day - 6 * 86400000), weekStartUnix: day / 1000 - 6 * 86400,
+      monthStart: iso(month), monthStartUnix: month / 1000,
+    };
+    var raw = {};
+    paramSchema().forEach(function (s) {
+      values[s.key] = ctx.params[s.key];
+      if (s.format === "url") raw[s.key] = true;
+    });
+    return { values: values, raw: raw };
+  }
+
+  function apiConfig(ctx) {
+    var cfg = typeof def.api === "function" ? def.api(ctx) : def.api;
+    return isObj(cfg) ? cfg : null;
+  }
+
+  function inspectApi() {
+    var out = { method: "GET", host: apiLiteralHost(), picks: [] };
+    if (typeof def.api === "function") { out.dynamic = true; return out; }
+    var cfg = def.api;
+    out.method = METHODS.indexOf(String(cfg.method || "GET").toUpperCase()) >= 0 ? String(cfg.method || "GET").toUpperCase() : "GET";
+    if (typeof cfg.url !== "string" || !cfg.url) warn("api.url", "api needs a url, like \"https://api.example.com/v1/stats\" or \"{apiUrl}\" from a Param.url.");
+    else {
+      var lead = /^\{([A-Za-z][A-Za-z0-9_]{0,23})\}/.exec(cfg.url);
+      if (lead) {
+        var p = isObj(def.params) ? def.params[lead[1]] : null;
+        if (p && p.__param && p.format === "url") out.urlParam = lead[1];
+        else warn("api.url", "An address that starts with {" + lead[1] + "} needs " + lead[1] + " to be a Param.url.");
+      } else if (!out.host) {
+        warn("api.url", "api.url must be an https address with a domain name (got " + JSON.stringify(cfg.url.slice(0, 80)) + ").");
+      }
+    }
+    if (isObj(cfg.pick)) out.picks = Object.keys(cfg.pick).slice(0, L.picks);
+    return out;
+  }
+
+  function apiView(rec) {
+    var r = isObj(rec) ? rec : null;
+    var view = {
+      ok: !!(r && r.ok),
+      loading: !r,
+      status: r ? r.status || 0 : 0,
+      at: r ? r.at || 0 : 0,
+      error: r ? r.error || null : null,
+      data: r && r.data !== undefined ? r.data : null,
+    };
+    view.stale = !!(r && !r.ok && r.at);
+    view.get = function (path, fallback) { return pick(view.data, path, fallback); };
+    return view;
+  }
+
+  function httpMessage(status, text) {
+    var detail = "";
+    try {
+      var j = JSON.parse(text);
+      var e = isObj(j) ? j.error : null;
+      detail = typeof e === "string" ? e : isObj(e) && typeof e.message === "string" ? e.message : isObj(j) && typeof j.message === "string" ? j.message : "";
+    } catch (x) { detail = ""; }
+    var name = { 400: "Bad request", 401: "The key was not accepted", 403: "Not allowed", 404: "Not found", 429: "Too many requests" }[status] || (status >= 500 ? "The API had a problem" : "HTTP " + status);
+    return name + " (" + status + ")" + (detail ? ": " + String(detail).slice(0, 120) : "");
+  }
+
+  async function runApi(ctx) {
+    var prev = isObj(ctx.state) && isObj(ctx.state.__api) ? ctx.state.__api : null;
+    var rec = { ok: false, status: 0, at: prev ? prev.at || 0 : 0, error: null, data: prev && prev.data !== undefined ? prev.data : null };
+    try {
+      var cfg = apiConfig(ctx);
+      if (!cfg) throw new Error("api returned no request.");
+      var vars = apiVars(ctx);
+      var missing = paramSchema().filter(function (s) {
+        return (s.secret || s.format === "url") && ctx.params[s.key] === "" && JSON.stringify(cfg).indexOf("{" + s.key + "}") >= 0;
+      });
+      if (missing.length) throw new Error("Fill in " + missing.map(function (s) { return s.label; }).join(" and ") + " in the widget's settings.");
+      var url = fillIn(cfg.url || "", vars, true);
+      if (!url) throw new Error("Set the API address in the widget's settings.");
+      if (isObj(cfg.query)) {
+        var q = Object.keys(cfg.query).filter(function (k) { return cfg.query[k] !== undefined && cfg.query[k] !== null; }).map(function (k) {
+          return encodeURIComponent(k) + "=" + encodeURIComponent(fillIn(cfg.query[k], vars, false));
+        });
+        if (q.length) url += (url.indexOf("?") >= 0 ? "&" : "?") + q.join("&");
+      }
+      var r = await fetchJs(url, {
+        method: cfg.method || "GET",
+        headers: isObj(cfg.headers) ? fillDeep(cfg.headers, vars) : {},
+        body: cfg.body === undefined || cfg.body === null ? undefined : fillDeep(cfg.body, vars),
+      });
+      rec.status = r.status;
+      var text = await r.text();
+      if (!r.ok) throw new Error(httpMessage(r.status, text));
+      var data;
+      try { data = JSON.parse(text); } catch (e) { data = String(text).slice(0, 2000); }
+      if (isObj(cfg.pick)) {
+        var picked = {};
+        Object.keys(cfg.pick).slice(0, L.picks).forEach(function (k) { var v = pick(data, cfg.pick[k]); picked[k] = v === undefined ? null : v; });
+        data = picked;
+      } else if (typeof cfg.pick === "string") {
+        data = pick(data, cfg.pick, null);
+      }
+      var size = JSON.stringify(data === undefined ? null : data).length;
+      if (size > L.apiData) throw new Error("The response is " + Math.ceil(size / 1024) + " KB; pick the fields you need with api.pick (at most " + L.apiData / 1024 + " KB is kept).");
+      rec.ok = true;
+      rec.data = data === undefined ? null : data;
+      rec.at = ctx.now;
+    } catch (e) {
+      rec.error = cleanText("api", e && e.message ? e.message : String(e), L.text);
+    }
+    if (ctx.state === undefined || ctx.state === null) ctx.state = {};
+    if (isObj(ctx.state)) ctx.state.__api = rec;
+    else warn("initialState", "A widget with api needs its state to be an object, so the last response can be kept.");
+    ctx.api = apiView(rec);
   }
 
   var consoleShim = {
@@ -964,7 +1269,7 @@
     Chart: Chart, Grid: Grid, Board: Board, DotMatrix: DotMatrix, AnalogClock: AnalogClock, TextClock: TextClock,
     Divider: Divider, Dot: Dot, Rect: Rect, Button: Button, IconButton: IconButton,
     action: action, openApp: openApp, sheet: sheet, openWidget: openWidget, noTap: noTap,
-    pad2: pad2, formatNumber: formatNumber, Names: NAMES, fetch: fetchJs, console: consoleShim,
+    pad2: pad2, formatNumber: formatNumber, Names: NAMES, fetch: fetchJs, console: consoleShim, pick: pick,
   };
   Object.keys(api).forEach(function (k) { G[k] = api[k]; });
 

@@ -27,7 +27,7 @@ widget({
 });
 ```
 
-The runtime is [js/dotspec.js](js/dotspec.js) (runtime version 4). The same file runs in
+The runtime is [js/dotspec.js](js/dotspec.js) (runtime version 5). The same file runs in
 QuickJS on Android, the JVM and servers, and in JavaScriptCore on iPhone. `node js/check.mjs
 <file.js>` checks a widget at every size, light and dark, several dates and font scales, and
 runs its taps, ticks, load and timeline.
@@ -41,8 +41,9 @@ runs its taps, ticks, load and timeline.
 | `sizes` | list of `small`, `medium`, `large` | all three | Home-screen sizes the widget draws. |
 | `params` | object of `Param.*` | `{}` | Settings people change in the editor. See Params. |
 | `uses` | list of capabilities | `[]` | Phone data the widget reads. It sees only what it lists. See Phone data. |
-| `hosts` | list of domain names | `[]` | The only hosts `fetch` may reach, https only. |
-| `refresh` | minutes | 60 with `load`, else 0 | How often hosts run `load` (15 to 1440). |
+| `hosts` | list of domain names | `[]` | The hosts `fetch` may reach, https only (up to 4). `api`'s own host and the hosts of `Param.url` values are added for you. |
+| `api` | object or `(ctx) => object` | none | A request to any JSON API, made on every refresh. See API. |
+| `refresh` | minutes | 60 with `load` or `api`, else 0 | How often hosts run `load` (15 to 1440). |
 | `tick` | milliseconds | 0 | For games: apps run the `tick` action this often (at least 100). Home screens can't tick, so a tick-based game moves one step per button press there. |
 | `theme` | object or `(ctx) => object` | dark default | `bg`, `fg`, `accent`, `muted` (hex), `font`, `radius`, `pill`. |
 | `initialState` | JSON | `{}` | State before any action. At most 64 KB as JSON. |
@@ -122,8 +123,17 @@ falls back to the default.
 | `Param.date(default, o)` | `YYYY-MM-DD` | |
 | `Param.zone(default, o)` | IANA zone like `Asia/Dubai` | |
 | `Param.icon(default, o)` | icon name | |
+| `Param.secret(default, o)` | string, default always `""` | `max` (default 512). An API key or token. |
+| `Param.url(default, o)` | `https://` address with a domain name, or `""` | `max` (default 512). `fetch` may reach its host. |
 
 Every param takes `label` and `help`. A widget has at most 24 params, and a choice at most 12 options.
+
+A `Param.secret` is the person's own key. Hosts keep its value on the phone: they never publish
+it with the widget, share it, send it to an AI or put it in a default, and the runtime replaces it
+with `••••` if a widget tries to draw it. Its default is always empty, so no key ships inside a
+widget. `inspect()` marks it `secret: true`, and a `Param.url` `format: "url"`, so editors can
+show a hidden field and an address field. A `Param.url` value must be `https` on port 443 with a
+domain name: IP addresses and local names such as `printer.local` fall back to the default.
 
 ## ctx
 
@@ -139,12 +149,76 @@ Every param takes `label` and `help`. A widget has at most 24 params, and a choi
 | `system`, `battery` | Phone data the widget listed in `uses`. |
 | `weather`, `quote` | Host-supplied data when listed in `uses`. |
 | `loadError` | Why the last `load` failed, if it did. |
+| `api` | The last `api` response: `ok`, `loading`, `stale`, `status`, `at`, `error`, `data` and `get(path, fallback)`. See API. |
 
-Helpers: `pad2(n)`, `formatNumber(n, decimals)` (thousands separators), `console.log`, and
-`fetch(url, { headers })` in `load` only, which returns `{ status, ok, text(), json() }` for
-hosts listed in `hosts` (https, GET, no redirects, no cookies, 256 KB, 4 per load).
+Helpers: `pad2(n)`, `formatNumber(n, decimals)` (thousands separators), `console.log`,
+`pick(json, path, fallback)` (see API), and `fetch(url, { method, headers, body })` in `load`
+only, which returns `{ status, ok, text(), json() }` for the widget's hosts (https, `GET` or
+`POST`, no redirects, no cookies, 16 KB request bodies, 256 KB responses, 4 per load). An object
+`body` is sent as JSON. `Authorization` and other headers are sent as given; `Cookie`, `Host`
+and the hop-by-hop headers are dropped.
 
 There is no `Intl`; dates come from `ctx.time` and `ctx.at`, which the host computes.
+
+## API
+
+`api` describes one request to any JSON API. The runtime makes it on every refresh, before
+`load`, keeps the response (cut down by `pick`) with the widget's state, and passes it to
+`render`, `actions` and `load` as `ctx.api`. A refresh that fails keeps the last good `data`, so
+a widget can show old data with a note instead of going blank.
+
+```js
+widget({
+  name: "OpenRouter credits",
+  params: { apiKey: Param.secret("", { label: "OpenRouter key" }) },
+  api: {
+    url: "https://openrouter.ai/api/v1/key",
+    headers: { Authorization: "Bearer {apiKey}" },
+    pick: { used: "data.usage", left: "data.limit_remaining" },
+  },
+  render(ctx) {
+    const a = ctx.api;
+    if (a.loading) return Text("Add your key in settings");
+    return Column(Text("$" + formatNumber(a.data.left, 2), { style: "display" }),
+      Text(a.error || "left", { style: "caption", color: "muted" }));
+  },
+});
+```
+
+| Key | What it is |
+| --- | --- |
+| `url` | `https://` address. `{name}` is replaced with a param or a built-in value, URL-encoded; a `Param.url` is put in as it is, so `"{base}/v1/stats"` works. |
+| `method` | `GET` (default) or `POST`. |
+| `query` | Object of query parameters added to `url`, with `{name}` filled in. |
+| `headers` | Object of headers, with `{name}` filled in, like `{ Authorization: "Bearer {apiKey}" }`. |
+| `body` | For `POST`: a string, or an object sent as JSON, with `{name}` filled in. |
+| `pick` | A path, or an object of names to paths, to keep from the response. Without it the whole response is kept, up to 24 KB. |
+
+Built-in values for `{name}`: `now` and `nowUnix` (ISO time and Unix seconds), `today`
+(`YYYY-MM-DD` in the widget's zone), and `dayStart`, `weekStart` (six days before `dayStart`)
+and `monthStart`, each also as `…Unix`, at UTC midnight, the way billing APIs count. Params with
+the same name win. `api` can also be a function of `ctx` that returns the same object, for
+requests that depend on params in other ways; its hosts must then come from `hosts` or a
+`Param.url`.
+
+Before a secret or address param that `api` uses is filled in, no request is made and
+`ctx.api.error` says which setting to fill in.
+
+`ctx.api` has `loading` (no refresh has run yet), `ok` (the last refresh worked), `stale` (it
+failed, and `data` is from an earlier one), `status`, `at` (epoch ms of the last good response),
+`error` (one readable line, like `The key was not accepted (401): invalid x-api-key`), `data`, and
+`get(path, fallback)`, which is `pick(ctx.api.data, path, fallback)`. The response is kept in
+`ctx.state.__api`; actions that replace the state keep it.
+
+`pick(json, path, fallback)` reads paths like `data.items[0].name`, `items[-1]` (from the end),
+`data["a b"]` and `rows[*].cost.amount` (every item, giving a list). A path can end with
+`| sum`, `| count`, `| first`, `| last`, `| min`, `| max`, `| avg` or `| number`, so
+`"data[*].results[*].amount.value | sum"` adds up a list; numbers written as strings count as
+numbers there. A missing value gives the fallback.
+
+`inspect()` reports `hasApi`, and `api` with its `method`, literal `host`, the `urlParam` its
+address starts with, the `picks` and whether it is `dynamic`. A widget with `api` counts as
+having `load` (`hasLoad`), so hosts refresh it.
 
 ## Phone data
 
@@ -177,6 +251,9 @@ Widgets must handle a missing field (`ctx.system.battery` can be `undefined`).
    uses Glance `ActionCallback`; iOS 17 uses `Button(intent:)` with an App Intent.
 4. **Refresh:** `load()` every `refresh` minutes (WorkManager on Android, the timeline on iOS),
    and redraws at each `timeline()` moment (AlarmManager on Android, timeline entries on iOS).
+   Requests run on the phone, so the person's keys never leave it. Home screens may refresh less
+   often than `refresh` asks: iOS budgets widget reloads, and Android batches work when the
+   phone is idle.
 
 Limits: QuickJS gets 16 MB of memory, 512 KB of stack, 2 s per call and 15 s per load, and
 bytecode is cached. JavaScriptCore on iOS has no public memory or time limit, so the Swift

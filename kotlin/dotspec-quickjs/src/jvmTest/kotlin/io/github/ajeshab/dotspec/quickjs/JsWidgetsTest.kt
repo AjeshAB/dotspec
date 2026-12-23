@@ -17,6 +17,7 @@ import io.github.ajeshab.dotspec.TextNode
 import io.github.ajeshab.dotspec.WeatherSnapshot
 import io.github.ajeshab.dotspec.WidgetSize
 import io.github.ajeshab.dotspec.js.BytecodeCache
+import io.github.ajeshab.dotspec.js.FetchRequest
 import io.github.ajeshab.dotspec.js.FetchResponse
 import io.github.ajeshab.dotspec.js.JsLimits
 import io.github.ajeshab.dotspec.js.LegacyWidgets
@@ -61,8 +62,8 @@ class JsWidgetsTest {
     )
 
     @Test
-    fun `there are 41 JavaScript samples`() {
-        assertEquals(41, samples.size, samples.joinToString { it.name })
+    fun `there are 45 JavaScript samples`() {
+        assertEquals(45, samples.size, samples.joinToString { it.name })
     }
 
     @Test
@@ -249,6 +250,66 @@ class JsWidgetsTest {
             assertEquals("refused", s["b"]!!.jsonPrimitive.content)
         }
         assertEquals(1, calls.size)
+    }
+
+    @Test
+    fun `api sends the person's key and keeps the picked response`() = runBlocking<Unit> {
+        val calls = mutableListOf<FetchRequest>()
+        val host = object : WidgetHost {
+            override suspend fun fetch(request: FetchRequest): FetchResponse {
+                calls += request
+                return FetchResponse(200, """{"data":{"label":"k","usage":12.5,"usage_daily":1,"usage_monthly":4,"limit":20,"limit_remaining":7.5}}""")
+            }
+        }
+        runtime.session(sample("45-"), host) {
+            assertTrue(info.hasApi)
+            assertEquals(listOf("openrouter.ai"), info.hosts)
+            assertEquals(listOf("apiKey"), info.secretParams.map { it.key })
+            assertEquals(JsonPrimitive(""), info.params.first { it.key == "apiKey" }.default)
+            val params = buildJsonObject { put("apiKey", "sk-or-v1-test") }
+            val state = load(input(WidgetSize.MEDIUM).copy(params = params)).state.jsonObject
+            val api = state["__api"]!!.jsonObject
+            assertEquals("true", api["ok"]!!.jsonPrimitive.content)
+            assertEquals("7.5", api["data"]!!.jsonObject["left"]!!.jsonPrimitive.content)
+            val tree = render(input(WidgetSize.MEDIUM).copy(params = params, state = state)).json!!
+            assertTrue("7.50" in tree, tree)
+            assertTrue("sk-or-v1-test" !in tree, tree)
+        }
+        assertEquals(1, calls.size)
+        assertEquals("https://openrouter.ai/api/v1/key", calls[0].url)
+        assertEquals("Bearer sk-or-v1-test", calls[0].headers["Authorization"])
+    }
+
+    @Test
+    fun `a Param url's host may be fetched and POST carries a body`() = runBlocking<Unit> {
+        val calls = mutableListOf<FetchRequest>()
+        val host = object : WidgetHost {
+            override suspend fun fetch(request: FetchRequest): FetchResponse {
+                calls += request
+                return FetchResponse(200, """{"data":{"count":41}}""")
+            }
+        }
+        val source = """widget({
+            params: { base: Param.url("", { label: "API address" }), token: Param.secret("", { label: "Token" }) },
+            api: { url: "{base}/stats", method: "POST", headers: { Authorization: "Bearer {token}", Cookie: "no" }, body: { day: "{today}" }, pick: { n: "data.count" } },
+            render(ctx) { return Text(String(ctx.api.get("n", "--"))); } });"""
+        runtime.session(source, host) {
+            assertEquals("base", info.api!!.urlParam)
+            assertEquals(emptyList(), info.hosts)
+            val params = buildJsonObject { put("base", "https://stats.example.org/v1"); put("token", "t-123456") }
+            assertEquals(listOf("stats.example.org"), info.allowedHosts(params))
+            val state = load(input(WidgetSize.SMALL).copy(params = params)).state
+            assertEquals("41", state.jsonObject["__api"]!!.jsonObject["data"]!!.jsonObject["n"]!!.jsonPrimitive.content)
+            // Another address gets nothing.
+            val other = load(input(WidgetSize.SMALL).copy(params = buildJsonObject { put("base", "https://10.0.0.1"); put("token", "t-123456") })).state
+            assertTrue(other.jsonObject["__api"]!!.jsonObject["error"]!!.jsonPrimitive.content.isNotBlank())
+        }
+        assertEquals(1, calls.size)
+        assertEquals("POST", calls[0].method)
+        assertEquals("https://stats.example.org/v1/stats", calls[0].url)
+        assertEquals("Bearer t-123456", calls[0].headers["Authorization"])
+        assertTrue(calls[0].headers.keys.none { it.equals("cookie", ignoreCase = true) })
+        assertEquals("""{"day":"2026-12-20"}""", calls[0].body)
     }
 
     @Test

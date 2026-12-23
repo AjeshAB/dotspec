@@ -42,7 +42,7 @@ final class JSWidgetTests: XCTestCase {
     }
 
     func testThereAre41Samples() {
-        XCTAssertEqual(samples.count, 41)
+        XCTAssertEqual(samples.count, 45)
     }
 
     func testEverySampleDrawsAndItsTapsWork() async throws {
@@ -167,6 +167,59 @@ final class JSWidgetTests: XCTestCase {
         let s = try await JSWidgetSession(source: sneaky, host: host).load(input(.small))
         XCTAssertEqual(s["a"]?.stringValue, "refused")
         XCTAssertEqual(host.calls.count, 1)
+    }
+
+    func testApiSendsTheKeyAndKeepsThePickedResponse() async throws {
+        final class Host: WidgetHost, @unchecked Sendable {
+            var calls: [FetchRequest] = []
+            func fetch(_ request: FetchRequest) async -> (status: Int, body: String, error: String?) {
+                calls.append(request)
+                return (200, #"{"data":{"usage":12.5,"usage_daily":1,"usage_monthly":4,"limit":20,"limit_remaining":7.5}}"#, nil)
+            }
+        }
+        let host = Host()
+        let w = try JSWidgetSession(source: try sample("45-"), host: host)
+        XCTAssertEqual(w.info.hasApi, true)
+        XCTAssertEqual(w.info.hosts, ["openrouter.ai"])
+        XCTAssertEqual(w.info.secretParams.map(\.key), ["apiKey"])
+        let params: [String: JSONValue] = ["apiKey": .string("sk-or-v1-test")]
+        let state = try await w.load(input(.medium, state: w.info.initialState, params: params))
+        XCTAssertEqual(state["__api"]?["data"]?["left"]?.doubleValue, 7.5)
+        XCTAssertEqual(host.calls.count, 1)
+        XCTAssertEqual(host.calls.first?.headers["Authorization"], "Bearer sk-or-v1-test")
+        let spec = try XCTUnwrap(w.render(input(.medium, state: state, params: params)).spec)
+        let all = texts(spec).joined(separator: " ")
+        XCTAssertTrue(all.contains("7.50"), all)
+        XCTAssertFalse(all.contains("sk-or-v1-test"), all)
+    }
+
+    func testParamURLHostAndPost() async throws {
+        final class Host: WidgetHost, @unchecked Sendable {
+            var calls: [FetchRequest] = []
+            func fetch(_ request: FetchRequest) async -> (status: Int, body: String, error: String?) {
+                calls.append(request)
+                return (200, #"{"data":{"count":41}}"#, nil)
+            }
+        }
+        let host = Host()
+        let source = #"""
+        widget({
+          params: { base: Param.url("", { label: "API address" }), token: Param.secret("", { label: "Token" }) },
+          api: { url: "{base}/stats", method: "POST", headers: { Authorization: "Bearer {token}" }, body: { day: "{today}" }, pick: { n: "data.count" } },
+          render(ctx) { return Text(String(ctx.api.get("n", "--"))); } });
+        """#
+        let w = try JSWidgetSession(source: source, host: host)
+        XCTAssertEqual(w.info.api?.urlParam, "base")
+        let params: [String: JSONValue] = ["base": .string("https://stats.example.org/v1"), "token": .string("t-123456")]
+        XCTAssertEqual(w.info.allowedHosts(params), ["stats.example.org"])
+        let state = try await w.load(input(.small, state: w.info.initialState, params: params))
+        XCTAssertEqual(state["__api"]?["data"]?["n"]?.doubleValue, 41)
+        XCTAssertEqual(host.calls.first?.method, "POST")
+        XCTAssertEqual(host.calls.first?.url.absoluteString, "https://stats.example.org/v1/stats")
+        XCTAssertEqual(host.calls.first?.body, #"{"day":"2026-12-20"}"#)
+        XCTAssertNil(widgetURLHost("https://192.168.1.1/x"))
+        XCTAssertNil(widgetURLHost("https://printer.local/x"))
+        XCTAssertEqual(widgetURLHost("https://API.Example.com:443/v1"), "api.example.com")
     }
 
     func testTimelineAtMidnight() throws {
