@@ -275,6 +275,47 @@ class JsWidgetsTest {
     }
 
     @Test
+    fun `a syntax error with a bytecode cache is a script error with its line`() = runBlocking<Unit> {
+        // Android's app runtime caches bytecode; compiling is where a syntax error shows up, and
+        // it used to escape as a raw engine error that skipped the AI maker's retry.
+        val store = mutableMapOf<String, ByteArray>()
+        val cache = object : BytecodeCache {
+            override fun get(key: String) = store[key]
+            override fun put(key: String, bytes: ByteArray) { store[key] = bytes }
+        }
+        val cached = WidgetRuntime(QuickJsEngineFactory, cache = cache)
+        // A missing comma between two children, the kind of slip a small model makes.
+        val broken = "widget({\n  render(ctx) {\n    return Column(\n      Text(\"a\")\n      Text(\"b\"),\n    );\n  },\n});\n"
+        val e = assertFailsWith<WidgetScriptException> { cached.inspect(broken) }
+        assertTrue(e.message!!.startsWith("SyntaxError"), e.message)
+        assertTrue("widget.js line 5, column 7" in e.message!!, e.message)
+        assertFalse("\n" in e.message!!, e.message)
+        val r = cached.render(broken, input(WidgetSize.SMALL))
+        assertFalse(r.ok)
+        assertTrue("line 5" in r.error!!, r.error)
+    }
+
+    @Test
+    fun `a runtime error names its line in the widget, not in the runtime`() = runBlocking<Unit> {
+        val r = runtime.render("widget({\n  render(ctx) {\n    return ctx.nothing.here;\n  },\n});", input(WidgetSize.SMALL))
+        assertTrue("widget.js line 3" in r.error!!, r.error)
+    }
+
+    @Test
+    fun `empty containers and a bare grid convert to JavaScript that loads`() = runBlocking<Unit> {
+        // A grid with only a progress value used to crash the converter.
+        val grid = LegacyWidgets.toJs(QuickJsEngineFactory, """{"v":2,"size":"small","root":{"type":"column","children":[{"type":"grid","progress":0.5}]}}""", "Grid")
+        assertTrue(runtime.render(grid.source, input(WidgetSize.SMALL)).ok, grid.source)
+        // An empty container used to become "Column(\n,\n)", which doesn't parse. It now loads,
+        // and the validator, not the parser, says what's wrong.
+        val spec = """{"v":2,"size":"small","tap":{"do":"open"},"root":{"type":"column","children":[{"type":"row","children":[]},{"type":"text","value":"a"}]}}"""
+        val empty = LegacyWidgets.toJs(QuickJsEngineFactory, spec, "Empty")
+        val r = runtime.render(empty.source, input(WidgetSize.SMALL))
+        assertEquals(null, r.error, empty.source)
+        assertTrue(r.issues.any { it.code == "empty" }, r.issues.toString())
+    }
+
+    @Test
     fun `support notes Android-only phone data and tap buttons`() = runBlocking<Unit> {
         runtime.session(sample("42-")) {
             val s = Support.of(info, listOfNotNull(render(input(WidgetSize.SMALL)).spec))

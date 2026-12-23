@@ -23,6 +23,12 @@ Widgets are JavaScript now. This replaces the JSON widget format.
   auto-fix, spec edits and the JSON Schemas. `js/legacy.js` converts old JSON widgets to
   JavaScript; games and html pages become a note.
 - 41 JavaScript samples, including snake, tic-tac-toe and 2048.
+- Script errors are one line that names where they happened in the widget, like
+  `SyntaxError: expecting ',' (widget.js line 67, column 7)`, on QuickJS and JavaScriptCore. With
+  a bytecode cache, a syntax error found while compiling is now a `WidgetScriptException` too,
+  so hosts that catch it (the AI maker's retry, editors, home-screen widgets) see it.
+- The JSON converter no longer writes code that doesn't parse for an empty container, or
+  crashes on a grid with only a progress value.
 
 ## 0.1.0 (unreleased)
 

@@ -73,7 +73,7 @@ public final class JSWidgetSession: @unchecked Sendable {
         var info: WidgetInfo?
         var failure: String?
         let box = Box()
-        ctx.exceptionHandler = { _, ex in box.error = ex?.toString() }
+        ctx.exceptionHandler = { _, ex in box.error = JSWidgetSession.describe(ex) }
         let inputFn: @convention(block) () -> String = { box.input }
         let logFn: @convention(block) (String) -> Void = { m in box.host?.log(String(m.prefix(500))) }
         let partsFn: @convention(block) (Double, String) -> String = { ms, zone in JSWidgetSession.dateParts(ms, zone) }
@@ -112,6 +112,22 @@ public final class JSWidgetSession: @unchecked Sendable {
     }
 
     private var box: Box!
+
+    /// One readable line for a JavaScript error, with where it happened in the widget's own
+    /// script, like "SyntaxError: Unexpected token ')' (widget.js line 67, column 7)". Matches
+    /// the Kotlin runtime, so the code editor and the AI maker's retry can point at the line.
+    static func describe(_ ex: JSValue?) -> String? {
+        guard let ex, !ex.isUndefined else { return nil }
+        let text = ex.toString() ?? "The widget's script failed."
+        guard let url = ex.objectForKeyedSubscript("sourceURL"), url.isString,
+              url.toString().hasSuffix("widget.js"),
+              let line = ex.objectForKeyedSubscript("line"), line.isNumber, line.toInt32() > 0 else { return text }
+        var at = "widget.js line \(line.toInt32())"
+        if let column = ex.objectForKeyedSubscript("column"), column.isNumber, column.toInt32() > 0 {
+            at += ", column \(column.toInt32())"
+        }
+        return "\(text) (\(at))"
+    }
 
     /// State shared with the JavaScript callbacks.
     private final class Box: @unchecked Sendable {

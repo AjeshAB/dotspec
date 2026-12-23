@@ -1219,6 +1219,8 @@ public enum RuntimeScripts {
           var head = args([p, mods(n, parent)]);
           var kids = (n.children || []).map(function (c) { return inner + node(c, n.type, ind + 1); });
           var all = head.map(function (h) { return inner + h; }).concat(kids);
+          // An empty container has no lines, and "Column(\n,\n)" would not parse.
+          if (!all.length) return name + "()";
           return name + "(\n" + all.join(",\n") + ",\n" + pad + ")";
         }
         case "spacer":
@@ -1256,7 +1258,7 @@ public enum RuntimeScripts {
           return "Chart(" + args([JSON.stringify(n.values), props(n, ["kind", "max", "color", "dim", "track", "highlight", "height", "width", "gap", "radius", "thickness"]), leafMods(n, parent)]).join(", ") + ")";
         case "grid": {
           var gp = props(n, ["rows", "cols", "values", "cell", "gap", "shape", "color", "track"]);
-          if (n.progress !== undefined) gp = gp.slice(0, -2) + ", progress: " + fractionExpr(n.progress) + " }";
+          if (n.progress !== undefined) gp = (gp ? gp.slice(0, -2) + ", " : "{ ") + "progress: " + fractionExpr(n.progress) + " }";
           return "Grid(" + args([gp, leafMods(n, parent)]).join(", ") + ")";
         }
         case "dotmatrix": {
