@@ -49,6 +49,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -149,13 +151,13 @@ private class PreviewScope(
                 modifier = container(outer, node),
                 verticalArrangement = arrangementV(node.arrange, node.gap),
                 horizontalAlignment = horizontal(node.align),
-            ) { node.children.forEach { NodeView(it, childOf(it)) } }
+            ) { node.children.forEach { NodeView(it, childOf(it, node.children)) } }
 
             is RowNode -> Row(
                 modifier = container(outer, node),
                 horizontalArrangement = arrangementH(node.arrange, node.gap),
                 verticalAlignment = vertical(node.align),
-            ) { node.children.forEach { NodeView(it, childOf(it)) } }
+            ) { node.children.forEach { NodeView(it, childOf(it, node.children)) } }
 
             is StackNode -> Box(
                 modifier = container(outer, node),
@@ -212,16 +214,26 @@ private class PreviewScope(
 
     private fun Node.takesRemainingSpace() = grow || (this is SpacerNode && size == null)
 
-    private fun ColumnScope.childOf(child: Node): Modifier {
+    /**
+     * A grid sized by its cells can be taller or wider than the space its siblings leave it. It is
+     * measured last (weight without fill) so the siblings keep their size, and it shrinks to fit;
+     * not when a sibling takes the remaining space, which would split that space between them.
+     */
+    private fun Node.shrinksToFit(siblings: List<Node>) =
+        this is GridNode && !takesRemainingSpace() && siblings.none { it.takesRemainingSpace() }
+
+    private fun ColumnScope.childOf(child: Node, siblings: List<Node>): Modifier {
         var m: Modifier = Modifier
         if (child.takesRemainingSpace()) m = m.weight(1f)
+        else if (child.shrinksToFit(siblings)) m = m.weight(1f, fill = false)
         if (child.fill) m = m.fillMaxWidth()
         return m
     }
 
-    private fun RowScope.childOf(child: Node): Modifier {
+    private fun RowScope.childOf(child: Node, siblings: List<Node>): Modifier {
         var m: Modifier = Modifier
         if (child.takesRemainingSpace()) m = m.weight(1f)
+        else if (child.shrinksToFit(siblings)) m = m.weight(1f, fill = false)
         if (child.fill) m = m.fillMaxHeight()
         return m
     }
@@ -383,9 +395,11 @@ private class PreviewScope(
         val track = color(node.track)
         val palette = node.colors?.map { color(it) }
         val indices = Geometry.gridColors(node)
-        Canvas(outer.size(w.coerceAtLeast(1).dp, h.coerceAtLeast(1).dp)) {
-            val cell = node.cell.dp.toPx()
-            val step = (node.cell + node.gap).dp.toPx()
+        Canvas(outer.shrinkToFit(w.coerceAtLeast(1), h.coerceAtLeast(1))) {
+            // 1 at full size, less when the grid was shrunk to fit.
+            val scale = size.width / w.coerceAtLeast(1).dp.toPx()
+            val cell = node.cell.dp.toPx() * scale
+            val step = (node.cell + node.gap).dp.toPx() * scale
             for (r in 0 until node.rows) for (c in 0 until node.cols) {
                 val i = r * node.cols + c
                 val level = levels[i]
@@ -414,6 +428,19 @@ private class PreviewScope(
                 cellAt(node.shape, fill, Offset(c * step, r * step), dot, 0f)
             }
         }
+    }
+
+    /** [w] x [h] dp, scaled down evenly when the constraints are smaller. */
+    private fun Modifier.shrinkToFit(w: Int, h: Int): Modifier = layout { measurable, constraints ->
+        val fullW = w.dp.roundToPx()
+        val fullH = h.dp.roundToPx()
+        var scale = 1f
+        if (constraints.hasBoundedWidth) scale = minOf(scale, constraints.maxWidth.toFloat() / fullW)
+        if (constraints.hasBoundedHeight) scale = minOf(scale, constraints.maxHeight.toFloat() / fullH)
+        val pw = (fullW * scale).toInt().coerceAtLeast(1)
+        val ph = (fullH * scale).toInt().coerceAtLeast(1)
+        val placeable = measurable.measure(Constraints.fixed(pw, ph))
+        layout(pw, ph) { placeable.place(0, 0) }
     }
 
     private fun DrawScope.cellAt(shape: CellShape, fill: Color, topLeft: Offset, side: Float, corner: Float) {
