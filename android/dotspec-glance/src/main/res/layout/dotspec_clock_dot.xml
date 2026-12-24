@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Live clock for DotSpec dotmatrix nodes with time bindings, drawn in Doto (a dot-matrix font, SIL OFL 1.1, see OFL-Doto.txt). Format, colour, size and zone are set from code. -->
-<TextClock xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/dotspec_clock"
-    android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
-    android:fontFamily="@font/dotspec_doto"
-    android:includeFontPadding="false"
-    android:maxLines="1" />

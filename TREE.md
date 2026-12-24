@@ -1,4 +1,4 @@
-# DotSpec trees
+# DotWidget trees
 
 Widgets are written in JavaScript ([SPEC.md](SPEC.md)). What a widget's `render` returns is
 lowered to a **tree**: plain JSON that every renderer draws and that hosts cache, so home
@@ -6,7 +6,7 @@ screens never run JavaScript while drawing. This document defines that tree. Ver
 were also the old widget format; the converter in `js/legacy.js` turns those files into
 JavaScript, and the old samples live on in [conformance/legacy/](conformance/legacy/) as its
 test inputs. The runtime always emits version 3 trees. The Kotlin types in
-`kotlin/dotspec-core` are the reference, and the validators in Kotlin, Swift and Rust all pass
+`kotlin/dotwidget-core` are the reference, and the validators in Kotlin, Swift and Rust all pass
 the corpus in [conformance/](conformance/).
 
 ## Principles

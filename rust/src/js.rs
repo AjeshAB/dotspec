@@ -5,20 +5,20 @@
 //! has no network: `fetch` fails, so `load()` is not run here.
 //!
 //! ```
-//! let report = dotspec::js::check(r#"widget({ name: "Hi", sizes: ["small"], render() { return Column(Text("Hi")); } });"#);
+//! let report = dotwidget_engine::js::check(r#"widget({ name: "Hi", sizes: ["small"], render() { return Column(Text("Hi")); } });"#);
 //! assert!(report.problems.is_empty(), "{:?}", report.problems);
 //! assert_eq!(report.name, "Hi");
 //! ```
 
-use crate::model::{DotSpec, Node, TapKind};
+use crate::model::{DotWidgetSpec, Node, TapKind};
 use rquickjs::{Context, Function, Object, Promise, Runtime};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-/// The runtime every platform loads before a widget, exactly js/dotspec.js.
-pub const RUNTIME: &str = include_str!("../../js/dotspec.js");
+/// The runtime every platform loads before a widget, exactly js/dotwidget.js.
+pub const RUNTIME: &str = include_str!("../../js/dotwidget.js");
 /// The JSON-to-JavaScript converter, exactly js/legacy.js.
 pub const LEGACY: &str = include_str!("../../js/legacy.js");
 
@@ -46,7 +46,7 @@ pub struct Report {
     /// The whole inspect() result.
     pub info: Value,
     /// One drawn tree per size, with sample data.
-    pub trees: Vec<DotSpec>,
+    pub trees: Vec<DotWidgetSpec>,
     /// Things that stop the widget from working: script errors, failed taps, invalid trees.
     pub problems: Vec<String>,
     /// Things the runtime fixed on the way, like a clamped padding.
@@ -176,7 +176,7 @@ pub fn inspect(source: &str) -> Result<Value, String> {
     let e = Engine::new(input)?;
     e.eval(RUNTIME)?;
     e.eval(source)?;
-    let raw = e.eval("__dotspec.inspect()")?.ok_or("inspect returned nothing")?;
+    let raw = e.eval("__dotwidget.inspect()")?.ok_or("inspect returned nothing")?;
     serde_json::from_str(&raw).map_err(|e| e.to_string())
 }
 
@@ -204,7 +204,7 @@ pub fn check(source: &str) -> Report {
         report.problems.push(format!("The script failed to load: {err}"));
         return report;
     }
-    let info: Value = match e.eval("__dotspec.inspect()").and_then(|v| v.ok_or_else(|| "nothing".to_string())) {
+    let info: Value = match e.eval("__dotwidget.inspect()").and_then(|v| v.ok_or_else(|| "nothing".to_string())) {
         Ok(raw) => serde_json::from_str(&raw).unwrap_or(Value::Null),
         Err(err) => {
             report.problems.push(format!("inspect failed: {err}"));
@@ -251,7 +251,7 @@ pub fn check(source: &str) -> Report {
                         inp["action"] = Value::String(name.clone());
                         inp["args"] = Value::String(args.clone().unwrap_or_else(|| "{}".into()));
                         set(inp);
-                        match e.eval_async("__dotspec.action()") {
+                        match e.eval_async("__dotwidget.action()") {
                             Ok(raw) => {
                                 let v: Value = serde_json::from_str(&raw).unwrap_or(Value::Null);
                                 collect_warnings(&v, &format!("action {name}"), &mut report.warnings);
@@ -273,8 +273,8 @@ pub fn check(source: &str) -> Report {
     report
 }
 
-fn draw(e: &Engine, label: &str, report: &mut Report) -> Option<DotSpec> {
-    let raw = match e.eval("__dotspec.render()") {
+fn draw(e: &Engine, label: &str, report: &mut Report) -> Option<DotWidgetSpec> {
+    let raw = match e.eval("__dotwidget.render()") {
         Ok(Some(raw)) => raw,
         Ok(None) => {
             report.problems.push(format!("{label}: render returned nothing"));
@@ -313,7 +313,7 @@ fn collect_warnings(v: &Value, label: &str, out: &mut Vec<String>) {
     }
 }
 
-fn taps(spec: &DotSpec) -> Vec<(String, Option<String>)> {
+fn taps(spec: &DotWidgetSpec) -> Vec<(String, Option<String>)> {
     let mut out = Vec::new();
     let mut add = |t: &crate::model::TapAction| {
         if t.kind == TapKind::Action {
@@ -333,7 +333,7 @@ fn taps(spec: &DotSpec) -> Vec<(String, Option<String>)> {
     out
 }
 
-/// Converts an old DotSpec JSON widget (v1 to v3) to JavaScript. Returns the source and notes
+/// Converts an old DotWidget JSON widget (v1 to v3) to JavaScript. Returns the source and notes
 /// about anything that couldn't come across (games and html pages).
 pub fn to_js(spec_json: &str, name: &str) -> Result<(String, Vec<String>), String> {
     let input = Arc::new(std::sync::Mutex::new(spec_json.to_string()));

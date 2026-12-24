@@ -1,4 +1,4 @@
-//! DotSpec types (v1, v2 and v3). Mirrors kotlin/dotspec-core (Kotlin) field for field, with the same defaults,
+//! DotWidget types (v1, v2 and v3). Mirrors kotlin/dotwidget-core (Kotlin) field for field, with the same defaults,
 //! and parses strictly: unknown keys and unknown node types are errors, like the Kotlin and Swift parsers.
 
 use serde::{Deserialize, Serialize};
@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
-pub struct DotSpec {
+pub struct DotWidgetSpec {
     pub v: i32,
     pub size: WidgetSize,
     #[serde(default)]
@@ -722,7 +722,7 @@ pub const ICON_NAMES_V2: [&str; 16] = [
 ];
 
 // ---------------------------------------------------------------------------------------------
-// v3: tap actions. Same names and defaults as DotSpec.kt.
+// v3: tap actions. Same names and defaults as DotWidgetSpec.kt.
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "lowercase")]

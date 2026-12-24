@@ -1,4 +1,4 @@
-//! DotSpec for Rust, the server side of the engine. Widgets are JavaScript (see `js/dotspec.js`);
+//! DotWidget for Rust, the server side of the engine. Widgets are JavaScript (see `js/dotwidget.js`);
 //! their render(ctx) produces the small view tree this crate parses and validates.
 //!
 //! - `validate*`: strict parsing and validation of a drawn tree (versions 1 to 3).
@@ -7,11 +7,11 @@
 //!   check a widget before it stores or serves it. It also converts old JSON widgets to
 //!   JavaScript.
 //!
-//! The Kotlin module `kotlin/dotspec-core` is the reference implementation; this crate passes
+//! The Kotlin module `kotlin/dotwidget-core` is the reference implementation; this crate passes
 //! the same `conformance/invalid.json` (see `tests/conformance.rs`).
 //!
 //! ```
-//! let report = dotspec::validate_json(r#"{"v":1,"size":"small","root":{"type":"text","value":"{{time.hm}}"}}"#);
+//! let report = dotwidget_engine::validate_json(r#"{"v":1,"size":"small","root":{"type":"text","value":"{{time.hm}}"}}"#);
 //! assert!(report.is_valid());
 //! ```
 
@@ -23,6 +23,6 @@ pub mod support;
 pub mod validate;
 pub mod versions;
 
-pub use model::DotSpec;
+pub use model::DotWidgetSpec;
 pub use support::{PlatformSupport, Support, SupportLevel};
 pub use validate::{parse, validate, validate_json, validate_value, Issue, Report, Severity};

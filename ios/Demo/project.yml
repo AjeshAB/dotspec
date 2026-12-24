@@ -1,61 +1,61 @@
-# XcodeGen project for the DotSpec demo. On a Mac:
+# XcodeGen project for the DotWidget demo. On a Mac:
 #   brew install xcodegen
-#   cd ios/Demo && xcodegen && open DotSpecDemo.xcodeproj
+#   cd ios/Demo && xcodegen && open DotWidgetDemo.xcodeproj
 # Set your team in Signing & Capabilities (or DEVELOPMENT_TEAM below) to run on a device.
-name: DotSpecDemo
+name: DotWidgetDemo
 options:
-  bundleIdPrefix: io.github.ajeshab.dotspec.demo
+  bundleIdPrefix: io.github.ajeshab.dotwidget.demo
   deploymentTarget:
     iOS: "17.0"
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "2"
     SWIFT_VERSION: "5.9"
     DEVELOPMENT_TEAM: ""
 packages:
-  DotSpec:
+  DotWidget:
     path: ../..
 targets:
-  DotSpecDemo:
+  DotWidgetDemo:
     type: application
     platform: iOS
     sources:
-      - path: DotSpecDemo
+      - path: DotWidgetDemo
       - path: ../../samples
         type: folder
         buildPhase: resources
     dependencies:
-      - package: DotSpec
-        product: DotSpecKit
-      - target: DotSpecDemoWidgets
+      - package: DotWidget
+        product: DotWidgetKit
+      - target: DotWidgetDemoWidgets
         embed: true
     info:
-      path: DotSpecDemo/Info.plist
+      path: DotWidgetDemo/Info.plist
       properties:
-        CFBundleDisplayName: DotSpec Demo
+        CFBundleDisplayName: DotWidget Demo
         UILaunchScreen: {}
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: io.github.ajeshab.dotspec.demo
-  DotSpecDemoWidgets:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.ajeshab.dotwidget.demo
+  DotWidgetDemoWidgets:
     type: app-extension
     platform: iOS
     sources:
-      - path: DotSpecDemoWidgets
+      - path: DotWidgetDemoWidgets
       - path: ../../samples
         type: folder
         buildPhase: resources
     dependencies:
-      - package: DotSpec
-        product: DotSpecKit
+      - package: DotWidget
+        product: DotWidgetKit
     info:
-      path: DotSpecDemoWidgets/Info.plist
+      path: DotWidgetDemoWidgets/Info.plist
       properties:
-        CFBundleDisplayName: DotSpec
+        CFBundleDisplayName: DotWidget
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: io.github.ajeshab.dotspec.demo.widgets
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.ajeshab.dotwidget.demo.widgets

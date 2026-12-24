@@ -1,6 +1,6 @@
 //! Bindings like {{time.hm}} or {{onam.days}}: the same table as Bindings.kt.
 
-use crate::model::{DataSource, DotSpec};
+use crate::model::{DataSource, DotWidgetSpec};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -97,7 +97,7 @@ pub fn fields_for(src: &DataSource) -> &'static [Def] {
     }
 }
 
-pub fn lookup(spec: &DotSpec, b: &Binding) -> Option<Def> {
+pub fn lookup(spec: &DotWidgetSpec, b: &Binding) -> Option<Def> {
     if let Some(defs) = global(&b.namespace) {
         return defs.iter().find(|d| d.field == b.field).copied();
     }
@@ -106,7 +106,7 @@ pub fn lookup(spec: &DotSpec, b: &Binding) -> Option<Def> {
 }
 
 /// Every binding a spec may use, as "ns.field" (for docs or a generation prompt).
-pub fn available(spec: &DotSpec) -> Vec<String> {
+pub fn available(spec: &DotWidgetSpec) -> Vec<String> {
     let mut out: Vec<String> = GLOBALS.iter().flat_map(|(ns, defs)| defs.iter().map(move |d| format!("{ns}.{}", d.field))).collect();
     for (key, src) in &spec.data {
         out.extend(fields_for(src).iter().map(|d| format!("{key}.{}", d.field)));

@@ -5,15 +5,15 @@ plugins {
 }
 
 android {
-    namespace = "io.github.ajeshab.dotspec.demo"
+    namespace = "io.github.ajeshab.dotwidget.demo"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "io.github.ajeshab.dotspec.demo"
+        applicationId = "io.github.ajeshab.dotwidget.demo"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     compileOptions {
@@ -35,8 +35,8 @@ kotlin {
 }
 
 dependencies {
-    implementation(project(":dotspec-glance"))
-    implementation(project(":dotspec-compose"))
+    implementation(project(":dotwidget-glance"))
+    implementation(project(":dotwidget-compose"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))

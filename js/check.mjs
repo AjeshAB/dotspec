@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Checks a DotSpec widget the way a host runs it: every size, light and dark, larger text, days
+// Checks a DotWidget widget the way a host runs it: every size, light and dark, larger text, days
 // and weeks ahead, every tap it shows, game ticks, load and timeline. Prints problems and exits 1
 // if a call fails. The native libraries' tests also validate every tree they produce.
 //

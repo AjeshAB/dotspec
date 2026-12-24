@@ -24,6 +24,6 @@ plugins {
 }
 
 allprojects {
-    group = "io.github.ajeshab.dotspec"
-    version = providers.gradleProperty("dotspec.version").get()
+    group = "io.github.ajeshab.dotwidget"
+    version = providers.gradleProperty("dotwidget.version").get()
 }

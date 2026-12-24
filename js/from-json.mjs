@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Converts old DotSpec JSON widgets to JavaScript widgets.
+// Converts old DotWidget JSON widgets to JavaScript widgets.
 //   node js/from-json.mjs in.json [out.js]
 import vm from "node:vm";
 import { readFileSync, writeFileSync } from "node:fs";

@@ -1,6 +1,6 @@
-# DotSpec widgets
+# DotWidget widgets
 
-A DotSpec widget is one JavaScript file. It calls `widget({...})` once, with a `render(ctx)`
+A DotWidget widget is one JavaScript file. It calls `widget({...})` once, with a `render(ctx)`
 that returns UI built from Compose-style functions. The runtime lowers that UI to a small,
 validated tree ([TREE.md](TREE.md)) that Glance, Compose and SwiftUI draw natively. Hosts run
 JavaScript only to make trees (when the widget refreshes, a button is pressed or a game ticks),
@@ -27,7 +27,7 @@ widget({
 });
 ```
 
-The runtime is [js/dotspec.js](js/dotspec.js) (runtime version 5). The same file runs in
+The runtime is [js/dotwidget.js](js/dotwidget.js) (runtime version 5). The same file runs in
 QuickJS on Android, the JVM and servers, and in JavaScriptCore on iPhone. `node js/check.mjs
 <file.js>` checks a widget at every size, light and dark, several dates and font scales, and
 runs its taps, ticks, load and timeline.
@@ -68,7 +68,7 @@ nested arrays; `null`, `false` and `true` are skipped).
 | `Card(...)` | A column with a background (`color`, default `muted`), `radius` 16 and `padding` 12. |
 | `Spacer(size?)` | Fixed size, or shares the leftover space when no size is given. |
 | `Text(value, props)` | `style` (`display`, `headline`, `title`, `body`, `caption`, `label`), `color`, `weight`, `size`, `maxLines` (1 to 4), `align`, `font`, `strike`. |
-| `Icon(name, props)` | `size` (12 to 64), `color`. Names are in `__dotspec.icons`. |
+| `Icon(name, props)` | `size` (12 to 64), `color`. Names are in `__dotwidget.icons`. |
 | `Image(src, props)` | A picture the host supplies by key; `fit`, `radius`, `blur`, `scrim`. |
 | `Progress(v, props)`, `ProgressBar`, `ProgressRing`, `ProgressArc` | `v` 0 to 1; `thickness`, `segments`, `track`, `color`, `size`. |
 | `Chart(values, props)` | `kind` (`bar`, `line`, `area`), 2 to 32 values, `height`, `gap`, `radius`, `color`, `highlight`. |
@@ -110,7 +110,7 @@ other bound.
 ## Params
 
 `params` declare what people can change in an editor without touching code. Hosts show a form
-from `__dotspec.inspect()` and pass the chosen values in `ctx.params`; a missing or bad value
+from `__dotwidget.inspect()` and pass the chosen values in `ctx.params`; a missing or bad value
 falls back to the default.
 
 | Param | Value | Options |
@@ -258,11 +258,11 @@ Widgets must handle a missing field (`ctx.system.battery` can be `undefined`).
 Limits: QuickJS gets 16 MB of memory, 512 KB of stack, 2 s per call and 15 s per load, and
 bytecode is cached. JavaScriptCore on iOS has no public memory or time limit, so the Swift
 runtime runs each call on its own queue and stops waiting after 2 s; servers should check
-widgets with the QuickJS checker (`dotspec::js::check`) before they reach phones.
+widgets with the QuickJS checker (`dotwidget_engine::js::check`) before they reach phones.
 
 ## Old JSON widgets
 
 `js/legacy.js` (`LegacyWidgets.toJs` in Kotlin, `LegacyWidgets.toJS` in Swift,
-`dotspec::js::to_js` in Rust) converts v1, v2 and v3 JSON widgets to JavaScript. Text and
+`dotwidget_engine::js::to_js` in Rust) converts v1, v2 and v3 JSON widgets to JavaScript. Text and
 progress come out the same; live clocks stay live. Games and html pages can't be converted and
 become a note in the widget.

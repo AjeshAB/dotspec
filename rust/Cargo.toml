@@ -1,11 +1,11 @@
 [package]
-name = "dotspec"
-version = "0.1.0"
+name = "dotwidget-engine"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.80"
-description = "DotSpec: check JavaScript home-screen widgets and validate the trees they draw (the server side of the DotSpec engine)."
+description = "DotWidget: check JavaScript home-screen widgets and validate the trees they draw (the server side of the DotWidget engine)."
 license = "Apache-2.0"
-repository = "https://github.com/AjeshAB/dotspec"
+repository = "https://github.com/AjeshAB/dotwidget"
 readme = "README.md"
 keywords = ["widget", "javascript", "android", "ios", "validation"]
 categories = ["parser-implementations"]

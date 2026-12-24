@@ -1,18 +1,18 @@
 // swift-tools-version:5.9
-// DotSpec for iOS: the model, strict parser, validator, binding resolver and a SwiftUI
-// renderer for WidgetKit. Add this repository as a Swift package and depend on DotSpecKit.
+// DotWidget for iOS: the model, strict parser, validator, binding resolver and a SwiftUI
+// renderer for WidgetKit. Add this repository as a Swift package and depend on DotWidgetKit.
 import PackageDescription
 
 let package = Package(
-    name: "DotSpec",
+    name: "DotWidget",
     platforms: [.iOS(.v17), .macOS(.v14)],
-    products: [.library(name: "DotSpecKit", targets: ["DotSpecKit"])],
+    products: [.library(name: "DotWidgetKit", targets: ["DotWidgetKit"])],
     targets: [
-        .target(name: "DotSpecKit", path: "ios/DotSpecKit/Sources/DotSpecKit"),
+        .target(name: "DotWidgetKit", path: "ios/DotWidgetKit/Sources/DotWidgetKit"),
         .testTarget(
-            name: "DotSpecKitTests",
-            dependencies: ["DotSpecKit"],
-            path: "ios/DotSpecKit/Tests/DotSpecKitTests"
+            name: "DotWidgetKitTests",
+            dependencies: ["DotWidgetKit"],
+            path: "ios/DotWidgetKit/Tests/DotWidgetKitTests"
         ),
     ]
 )
