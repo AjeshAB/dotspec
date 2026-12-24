@@ -4,6 +4,19 @@
 
 Widgets are JavaScript now. This replaces the JSON widget format.
 
+- Home-screen buttons on Android show their result straight away. Glance keeps a widget's
+  session alive for a while after it draws and doesn't call `provideGlance` again while it does,
+  so a press in that window ran the action but drew the old board. `JsWidgets` now bumps a
+  revision in the widget's Glance state after every new drawing, and `JsAppWidget` reads the
+  cached trees again when it changes. `JsAppWidget.stateDefinition` is now fixed to Glance's
+  preferences state.
+- Game boards shrink to fit on the home screen too (Glance and SwiftUI), as the Compose preview
+  already did: a grid whose siblings don't take the remaining space gets what they leave and
+  scales down into it, so the buttons under a board stay on the widget.
+- The Glance library's consumer rules keep `ActionCallback` constructors and `GlanceAppWidget`
+  class names through R8, so minified apps can run home-screen actions and find placed widgets
+  after an update.
+
 - Runtime version 5: widgets can show data from any JSON API.
   - `api: { url, method, query, headers, body, pick }` makes a request on every refresh, with
     `{name}` filled from params and built-in times (`now`, `today`, `monthStart`, `monthStartUnix`
