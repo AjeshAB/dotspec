@@ -100,6 +100,9 @@ import io.github.ajeshab.dotspec.insets
  *   action into a launch of its own activity (for a sheet) or of another app, and a JavaScript
  *   action into an ActionCallback (JsAppWidget does that for you).
  * - Grids with a palette (boards for games) draw each cell in its own colour.
+ * - A grid whose siblings don't take the remaining space shrinks to the space they leave it,
+ *   so a game's buttons stay on the widget: it gets the column's (or row's) remaining space
+ *   and an ImageView that scales the board down to fit (never up). As in the Compose preview.
  */
 class DotSpecGlanceRenderer(
     private val context: Context,
@@ -213,7 +216,11 @@ class DotSpecGlanceRenderer(
         ) {
             node.children.forEachIndexed { i, child ->
                 if (i > 0 && node.gap > 0) Spacer(GlanceModifier.height(node.gap.dp))
-                NodeView(child, columnChildModifier(child))
+                if (child.shrinksToFit(node.children)) {
+                    FitGridView(child as GridNode, GlanceModifier.defaultWeight().fillMaxWidth())
+                } else {
+                    NodeView(child, columnChildModifier(child))
+                }
             }
         }
     }
@@ -227,7 +234,12 @@ class DotSpecGlanceRenderer(
         ) {
             node.children.forEachIndexed { i, child ->
                 if (i > 0 && node.gap > 0) Spacer(GlanceModifier.width(node.gap.dp))
-                NodeView(child, rowChildModifier(child))
+                if (child.shrinksToFit(node.children)) {
+                    val h = Geometry.gridSize(child as GridNode).second
+                    FitGridView(child, GlanceModifier.defaultWeight().height(h.dp))
+                } else {
+                    NodeView(child, rowChildModifier(child))
+                }
             }
         }
     }
@@ -245,6 +257,14 @@ class DotSpecGlanceRenderer(
     }
 
     private fun Node.takesRemainingSpace() = grow || (this is SpacerNode && size == null)
+
+    /**
+     * A grid sized by its cells can be taller or wider than the space its siblings leave it,
+     * which would push them (a game's buttons) off the widget. It takes the remaining space and
+     * shrinks into it instead; not when a sibling takes the remaining space, which would split it.
+     */
+    private fun Node.shrinksToFit(siblings: List<Node>) =
+        this is GridNode && !takesRemainingSpace() && siblings.none { it.takesRemainingSpace() }
 
     private fun ColumnScope.columnChildModifier(child: Node): GlanceModifier {
         var m: GlanceModifier = GlanceModifier
@@ -413,9 +433,20 @@ class DotSpecGlanceRenderer(
     @Composable
     private fun GridView(node: GridNode, outer: GlanceModifier) {
         val (w, h) = Geometry.gridSize(node)
-        val bmp = Bitmaps.grid(node, Geometry.gridLevels(node, resolver), argb(node.color), argb(node.track), density, node.colors?.map { argb(it) })
-        Image(ImageProvider(bmp), contentDescription = null, modifier = outer.width(w.dp).height(h.dp))
+        Image(ImageProvider(gridBitmap(node)), contentDescription = null, modifier = outer.width(w.dp).height(h.dp))
     }
+
+    /** A grid in a slot that may be smaller than the grid: scaled down to fit, centred, never up. */
+    @Composable
+    private fun FitGridView(node: GridNode, outer: GlanceModifier) {
+        val views = RemoteViews(context.packageName, R.layout.dotspec_board).apply {
+            setImageViewBitmap(R.id.dotspec_board, gridBitmap(node))
+        }
+        AndroidRemoteViews(remoteViews = views, modifier = outer)
+    }
+
+    private fun gridBitmap(node: GridNode): Bitmap =
+        Bitmaps.grid(node, Geometry.gridLevels(node, resolver), argb(node.color), argb(node.track), density, node.colors?.map { argb(it) })
 
     @Composable
     private fun DotMatrixView(node: DotMatrixNode, outer: GlanceModifier) {

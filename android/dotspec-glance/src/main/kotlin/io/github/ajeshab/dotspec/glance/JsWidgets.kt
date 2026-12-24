@@ -13,6 +13,8 @@ import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.state.updateAppWidgetState
+import androidx.datastore.preferences.core.longPreferencesKey
 import io.github.ajeshab.dotspec.DotSpec
 import io.github.ajeshab.dotspec.DotSpecJson
 import io.github.ajeshab.dotspec.WidgetSize
@@ -86,6 +88,13 @@ object JsWidgets {
     @Volatile private var runtime: WidgetRuntime? = null
     private val lock = Mutex()
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /**
+     * Bumped in a placed widget's Glance state each time its cached trees change. [JsAppWidget]
+     * reads the trees again when it changes, because Glance doesn't call provideGlance again
+     * while the widget's session is still running.
+     */
+    val RevisionKey = longPreferencesKey("dotspec_revision")
 
     /**
      * [widgets] are the GlanceAppWidget instances whose placed widgets show JavaScript widgets,
@@ -167,7 +176,7 @@ object JsWidgets {
         widgets.forEach { w ->
             manager.getGlanceIds(w.javaClass).forEach { id ->
                 render(context, manager.getAppWidgetId(id), load)
-                w.update(context, id)
+                redraw(context, w, id)
             }
         }
     }
@@ -176,7 +185,13 @@ object JsWidgets {
     suspend fun update(context: Context, appWidgetId: Int) {
         val manager = GlanceAppWidgetManager(context)
         val id = manager.getGlanceIdBy(appWidgetId)
-        widgets.forEach { w -> if (id in manager.getGlanceIds(w.javaClass)) w.update(context, id) }
+        widgets.forEach { w -> if (id in manager.getGlanceIds(w.javaClass)) redraw(context, w, id) }
+    }
+
+    /** Marks the cached trees as new for a running session, then asks Glance to draw. */
+    private suspend fun redraw(context: Context, widget: GlanceAppWidget, id: GlanceId) {
+        if (widget is JsAppWidget) updateAppWidgetState(context, id) { prefs -> prefs[RevisionKey] = (prefs[RevisionKey] ?: 0L) + 1 }
+        widget.update(context, id)
     }
 
     private suspend fun <T> session(

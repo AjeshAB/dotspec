@@ -222,14 +222,16 @@ struct ContainerView: View {
             VStack(alignment: container.align.horizontal, spacing: CGFloat(container.gap)) {
                 ForEach(children, id: \.offset) { _, child in
                     ChildView(child: child, ctx: ctx, alignment: contentAlignment,
-                              expandWidth: child.fill, expandHeight: child.takesRemainingSpace)
+                              expandWidth: child.fill, expandHeight: child.takesRemainingSpace,
+                              shrinks: child.shrinksToFit(among: container.children))
                 }
             }
         case .row:
             HStack(alignment: container.align.vertical, spacing: CGFloat(container.gap)) {
                 ForEach(children, id: \.offset) { _, child in
                     ChildView(child: child, ctx: ctx, alignment: contentAlignment,
-                              expandWidth: child.takesRemainingSpace, expandHeight: child.fill)
+                              expandWidth: child.takesRemainingSpace, expandHeight: child.fill,
+                              shrinks: child.shrinksToFit(among: container.children))
                 }
             }
         case .stack:
@@ -250,13 +252,15 @@ struct ChildView: View {
     let alignment: Alignment
     let expandWidth: Bool
     let expandHeight: Bool
+    /// A grid that takes what its siblings leave and shrinks into it (see `shrinksToFit`).
+    var shrinks = false
 
     var body: some View {
         NodeView(node: child, ctx: ctx, expandWidth: expandWidth, expandHeight: expandHeight)
             .frame(maxWidth: expandWidth ? .infinity : nil, maxHeight: expandHeight ? .infinity : nil,
                    alignment: alignment)
-            // Fixed-size children keep their size; growing ones share what is left.
-            .layoutPriority(child.takesRemainingSpace ? 0 : 1)
+            // Fixed-size children keep their size; growing ones, and grids that shrink, share what is left.
+            .layoutPriority(child.takesRemainingSpace || shrinks ? 0 : 1)
     }
 }
 
@@ -265,6 +269,38 @@ extension Node {
         if grow { return true }
         if case .spacer(let s) = self, s.size == nil { return true }
         return false
+    }
+
+    /// A grid sized by its cells can be taller or wider than the space its siblings leave it,
+    /// which would push them (a game's buttons) off the widget. It is laid out last and shrinks
+    /// to fit instead; not when a sibling takes the remaining space, which would split that space.
+    /// The same rule as the Compose preview and the Glance renderer.
+    func shrinksToFit(among siblings: [Node]) -> Bool {
+        guard case .grid = self, !takesRemainingSpace else { return false }
+        return !siblings.contains { $0.takesRemainingSpace }
+    }
+}
+
+/// Lays out one view at most at its own size, and smaller, keeping its shape, when offered less.
+struct ShrinkToFit: Layout {
+    let width: CGFloat
+    let height: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let s = scale(proposal)
+        return CGSize(width: width * s, height: height * s)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for view in subviews {
+            view.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: ProposedViewSize(bounds.size))
+        }
+    }
+
+    private func scale(_ p: ProposedViewSize) -> CGFloat {
+        let w = p.width.map { $0 / width } ?? 1
+        let h = p.height.map { $0 / height } ?? 1
+        return max(0, min(1, w, h))
     }
 }
 
@@ -488,26 +524,30 @@ struct GridNodeView: View {
         let levels = Geometry.gridLevels(node, fraction: ctx.resolver.fraction)
         let indices = Geometry.gridColors(node)
         let cell = Double(node.cell), gap = Double(node.gap)
-        let w = Double(node.cols) * cell + Double(node.cols - 1) * gap
-        let h = Double(node.rows) * cell + Double(node.rows - 1) * gap
-        Canvas { gc, _ in
-            for r in 0..<node.rows {
-                for c in 0..<node.cols {
-                    let i = r * node.cols + c
-                    let level = levels[i]
-                    let rect = CGRect(x: Double(c) * (cell + gap), y: Double(r) * (cell + gap), width: cell, height: cell)
-                    let path = node.shape == .dot ? Path(ellipseIn: rect) : Path(roundedRect: rect, cornerRadius: cell / 4)
-                    let color: Color
-                    if let palette = node.colors, let indices {
-                        color = indices[i] > 0 ? ctx.color(palette[indices[i] - 1]) : ctx.color(node.track)
-                    } else {
-                        color = level > 0 ? ctx.color(node.color).opacity(Geometry.cellAlpha(level)) : ctx.color(node.track)
+        let w = max(Double(node.cols) * cell + Double(node.cols - 1) * gap, 1)
+        let h = max(Double(node.rows) * cell + Double(node.rows - 1) * gap, 1)
+        // At its own size unless the space is smaller; then the whole board scales down.
+        ShrinkToFit(width: CGFloat(w), height: CGFloat(h)) {
+            Canvas { gc, size in
+                let s = size.width / CGFloat(w)
+                gc.scaleBy(x: s, y: s)
+                for r in 0..<node.rows {
+                    for c in 0..<node.cols {
+                        let i = r * node.cols + c
+                        let level = levels[i]
+                        let rect = CGRect(x: Double(c) * (cell + gap), y: Double(r) * (cell + gap), width: cell, height: cell)
+                        let path = node.shape == .dot ? Path(ellipseIn: rect) : Path(roundedRect: rect, cornerRadius: cell / 4)
+                        let color: Color
+                        if let palette = node.colors, let indices {
+                            color = indices[i] > 0 ? ctx.color(palette[indices[i] - 1]) : ctx.color(node.track)
+                        } else {
+                            color = level > 0 ? ctx.color(node.color).opacity(Geometry.cellAlpha(level)) : ctx.color(node.track)
+                        }
+                        gc.fill(path, with: .color(color))
                     }
-                    gc.fill(path, with: .color(color))
                 }
             }
         }
-        .frame(width: CGFloat(max(w, 1)), height: CGFloat(max(h, 1)))
     }
 }
 
