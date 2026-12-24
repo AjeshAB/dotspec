@@ -1,4 +1,4 @@
-rootProject.name = "dotspec"
+rootProject.name = "dotwidget-engine"
 
 pluginManagement {
     repositories {
@@ -40,18 +40,18 @@ val androidSdkFound: Boolean = run {
 }
 gradle.extra["androidSdkFound"] = androidSdkFound
 
-include(":dotspec-core")
-project(":dotspec-core").projectDir = file("kotlin/dotspec-core")
-include(":dotspec-quickjs")
-project(":dotspec-quickjs").projectDir = file("kotlin/dotspec-quickjs")
-include(":dotspec-compose")
-project(":dotspec-compose").projectDir = file("kotlin/dotspec-compose")
+include(":dotwidget-core")
+project(":dotwidget-core").projectDir = file("kotlin/dotwidget-core")
+include(":dotwidget-quickjs")
+project(":dotwidget-quickjs").projectDir = file("kotlin/dotwidget-quickjs")
+include(":dotwidget-compose")
+project(":dotwidget-compose").projectDir = file("kotlin/dotwidget-compose")
 
 if (androidSdkFound) {
-    include(":dotspec-glance")
-    project(":dotspec-glance").projectDir = file("android/dotspec-glance")
+    include(":dotwidget-glance")
+    project(":dotwidget-glance").projectDir = file("android/dotwidget-glance")
     include(":demo-android")
     project(":demo-android").projectDir = file("android/demo")
 } else {
-    logger.lifecycle("dotspec: no Android SDK found, skipping :dotspec-glance and :demo-android (set sdk.dir in local.properties or ANDROID_HOME)")
+    logger.lifecycle("dotwidget: no Android SDK found, skipping :dotwidget-glance and :demo-android (set sdk.dir in local.properties or ANDROID_HOME)")
 }

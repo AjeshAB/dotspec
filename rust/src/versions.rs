@@ -1,4 +1,4 @@
-//! Which DotSpec version a spec needs. Mirrors Versions.kt.
+//! Which DotWidget version a spec needs. Mirrors Versions.kt.
 
 use crate::bindings;
 use crate::model::*;
@@ -11,7 +11,7 @@ pub struct Feature {
 }
 
 /// Every v2 feature the spec uses, in tree order. Empty means v1 is enough.
-pub fn v2_features(spec: &DotSpec) -> Vec<Feature> {
+pub fn v2_features(spec: &DotWidgetSpec) -> Vec<Feature> {
     let mut out = Vec::new();
     visit(&spec.root, "$.root", &mut out);
     if spec.theme.pill {
@@ -88,7 +88,7 @@ fn visit(node: &Node, path: &str, out: &mut Vec<Feature>) {
 }
 
 /// Every v3 feature the spec uses, in tree order (grid palettes, tap actions).
-pub fn v3_features(spec: &DotSpec) -> Vec<Feature> {
+pub fn v3_features(spec: &DotWidgetSpec) -> Vec<Feature> {
     fn visit(node: &Node, path: &str, out: &mut Vec<Feature>) {
         if let Node::Grid(g) = node {
             if g.colors.is_some() {
@@ -113,7 +113,7 @@ pub fn v3_features(spec: &DotSpec) -> Vec<Feature> {
 }
 
 /// The lowest version that can describe this spec.
-pub fn required(spec: &DotSpec) -> i32 {
+pub fn required(spec: &DotWidgetSpec) -> i32 {
     if !v3_features(spec).is_empty() {
         return 3;
     }

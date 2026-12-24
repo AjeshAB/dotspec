@@ -1,5 +1,5 @@
 /*
- * Turns an old DotSpec JSON widget (versions 1 to 3) into a JavaScript widget that draws the
+ * Turns an old DotWidget JSON widget (versions 1 to 3) into a JavaScript widget that draws the
  * same thing. Hosts and servers run it once per stored widget; the result is plain source that
  * people and the AI maker can read and change.
  *
@@ -317,7 +317,7 @@
     if (/\bpct\(/.test(src)) helpers.push("    const pct = (f) => Math.max(0, Math.min(100, Math.floor(f * 100)));");
     if (/\bspan\(/.test(src)) helpers.push("    const span = (from, to) => { const total = ctx.daysUntil(to) - ctx.daysUntil(from); return total <= 0 ? 1 : Math.max(0, Math.min(1, -ctx.daysUntil(from) / total)); };");
     var lines = [];
-    lines.push("// Converted from a DotSpec JSON widget.");
+    lines.push("// Converted from a DotWidget JSON widget.");
     lines.push("widget({");
     lines.push("  name: " + q(options.name || "Widget") + ",");
     lines.push("  sizes: [" + q(spec.size || "small") + "],");

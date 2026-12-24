@@ -1,4 +1,4 @@
-// A DotSpec host for Node: runs a widget the way the Android and iOS hosts do, for tests,
+// A DotWidget host for Node: runs a widget the way the Android and iOS hosts do, for tests,
 // the checker and the AI maker's tooling. Node has full Intl, so dateParts uses it here.
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 const here = dirname(fileURLToPath(import.meta.url));
-export const RUNTIME = readFileSync(join(here, "dotspec.js"), "utf8");
+export const RUNTIME = readFileSync(join(here, "dotwidget.js"), "utf8");
 
 const WEEKDAYS = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 };
 
@@ -41,11 +41,11 @@ export function loadWidget(source, { fetchImpl, logs = [], timeoutMs = 2000 } = 
       : undefined,
   };
   const context = vm.createContext({ __host: host });
-  vm.runInContext(RUNTIME, context, { filename: "dotspec.js" });
+  vm.runInContext(RUNTIME, context, { filename: "dotwidget.js" });
   vm.runInContext(source, context, { filename: "widget.js", timeout: timeoutMs });
   const call = (fn, arg) => {
     input = JSON.stringify(arg ?? {});
-    return vm.runInContext(`__dotspec.${fn}()`, context, { timeout: timeoutMs });
+    return vm.runInContext(`__dotwidget.${fn}()`, context, { timeout: timeoutMs });
   };
   return {
     inspect: () => JSON.parse(call("inspect")),

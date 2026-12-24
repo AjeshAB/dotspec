@@ -1,5 +1,5 @@
 //! Where a widget works, from its trees and what it uses. Mirrors Support.kt; hosts show it as platform
-//! badges and filter on it. DotSpec knows nothing of feeds or filters: this is only a report.
+//! badges and filter on it. DotWidget knows nothing of feeds or filters: this is only a report.
 
 use crate::model::*;
 use serde::{Deserialize, Serialize};
@@ -38,13 +38,13 @@ fn push(notes: &mut Vec<String>, s: &str) {
 
 impl Support {
     /// From a drawn tree alone.
-    pub fn of(spec: &DotSpec) -> Support {
+    pub fn of(spec: &DotWidgetSpec) -> Support {
         Support::of_widget(&[spec], 0, &[])
     }
 
     /// From a widget's trees, its tick (0 when it doesn't tick) and the phone data it uses.
     /// Mirrors Support.of(info, trees) in Kotlin.
-    pub fn of_widget(trees: &[&DotSpec], tick: i32, uses: &[String]) -> Support {
+    pub fn of_widget(trees: &[&DotWidgetSpec], tick: i32, uses: &[String]) -> Support {
         let mut taps: Vec<(&TapAction, bool)> = Vec::new(); // action, on a container
         for spec in trees {
             if let Some(t) = &spec.tap {

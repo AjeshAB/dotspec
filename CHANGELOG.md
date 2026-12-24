@@ -4,6 +4,24 @@
 
 Widgets are JavaScript now. This replaces the JSON widget format.
 
+- DotSpec is now DotWidget. The repository is github.com/AjeshAB/dotwidget, and every name
+  follows:
+  - Kotlin: package `io.github.ajeshab.dotwidget`, modules `dotwidget-core`,
+    `dotwidget-quickjs`, `dotwidget-compose`, `dotwidget-glance` (Gradle build
+    `dotwidget-engine`). Android resources start with `dotwidget_`.
+  - Swift: package `DotWidget`, library `DotWidgetKit`.
+  - Rust: crate `dotwidget-engine` (`dotwidget_engine::` in code), because apps that use the
+    engine are often called dotwidget themselves.
+  - Types: the widget tree `DotSpec` is `DotWidgetSpec`, so it doesn't clash with an app or
+    Swift module named DotWidget. `DotSpecJson`, `DotSpecValidator`, `DotSpecView`,
+    `DotSpecPreview`, `DotSpecAppWidget`, `DotSpecGlanceRenderer` and `DotSpecTimeline` start
+    with `DotWidget`; `DotSpecWidgetView` is `DotWidgetHomeView`.
+  - The runtime is `js/dotwidget.js` and its entry points are on `globalThis.__dotwidget`.
+    `__dotspec` stays as another name for the same object, for widget code that reads it.
+  - Data already on phones keeps working: Android moves the old `dotspec` files and preferences
+    on `JsWidgets.install`, and reads old button and alarm keys; iOS reads the old `dotspec.`
+    state keys. Widget scripts and JSON are unchanged.
+
 - Home-screen buttons on Android show their result straight away. Glance keeps a widget's
   session alive for a while after it draws and doesn't call `provideGlance` again while it does,
   so a press in that window ran the action but drew the old board. `JsWidgets` now bumps a
@@ -35,16 +53,16 @@ Widgets are JavaScript now. This replaces the JSON widget format.
   - `WidgetInfo` reports `hasApi`, `api`, `secretParams` and `allowedHosts(params)`.
   - Samples: any API value, OpenRouter credits, Claude API spend and OpenAI API spend.
 
-- One runtime, `js/dotspec.js`, for every platform: `widget({...})` with Compose-style UI
+- One runtime, `js/dotwidget.js`, for every platform: `widget({...})` with Compose-style UI
   (`Column`, `Row`, `Box`, `Text`, `ProgressRing`, `Chart`, `Board`, `TextClock`, `Button` and
   more, with `Modifier` chains), editor params (`Param.text`, `color`, `toggle`, `number`,
   `choice`, `date`, `zone`, `icon`), state and actions, `load` with `fetch` limited to declared
   hosts, and `timeline`.
 - Phone data through `uses`: battery, storage, memory, network, power, device, and on Android
   ringer mode, next alarm and Do Not Disturb.
-- Engines: QuickJS (`dotspec-quickjs`, JVM and Android) with memory, stack and time
+- Engines: QuickJS (`dotwidget-quickjs`, JVM and Android) with memory, stack and time
   limits and cached bytecode; JavaScriptCore on iOS (`JSWidgetSession`); QuickJS in Rust
-  (`dotspec::js`) to check widgets on servers.
+  (`dotwidget_engine::js`) to check widgets on servers.
 - Android: `JsAppWidget` and `JsWidgets` cache trees per size, run buttons through
   `ActionCallback` and redraw at `timeline` moments. iOS: `JSHomeWidget` builds timelines and
   runs App Intent buttons; `JSWidgetView` runs widgets live in apps. Compose:
@@ -65,14 +83,14 @@ Widgets are JavaScript now. This replaces the JSON widget format.
 
 First public version.
 
-- DotSpec v1 format, documented in SPEC.md, with a generated JSON Schema.
+- DotWidget v1 format, documented in SPEC.md, with a generated JSON Schema.
 - Kotlin Multiplatform core: strict parser, validator, auto-fix and binding resolver.
-- Android Glance renderer with a ready-made `DotSpecAppWidget`.
+- Android Glance renderer with a ready-made `DotWidgetAppWidget`.
 - Compose Multiplatform preview renderer.
-- Swift package `DotSpecKit`: validator, auto-fix (on the JSON), resolver, SwiftUI `DotSpecView` and WidgetKit helpers.
-- Rust crate `dotspec`: parser, validator and auto-fix.
+- Swift package `DotWidgetKit`: validator, auto-fix (on the JSON), resolver, SwiftUI `DotWidgetView` and WidgetKit helpers.
+- Rust crate `dotwidget-engine`: parser, validator and auto-fix.
 - Shared conformance corpus, 20 sample widgets and demo apps for Android and iOS.
-- DotSpec v2, with its own generated schema, in every library:
+- DotWidget v2, with its own generated schema, in every library:
   - Nodes `chart` (bar, line, area), `grid` (dots or squares from values or progress),
     `dotmatrix` (5x7 dot-matrix text), `clock` (live analog clock, optional zone) and `image`
     (a picture the host app supplies by key).
@@ -82,8 +100,8 @@ First public version.
   - Text `weight`, `size` and `strike`.
   - 16 more icons, and up to 40 nodes.
   - Validators report `version` when a v1 spec uses a v2 feature, and auto-fix raises `v`.
-  - Renderer hooks for pictures: `images` on `DotSpecPreview` and `DotSpecView`, and
-    `DotSpecAppWidget.image(context, key)` on Android.
+  - Renderer hooks for pictures: `images` on `DotWidgetPreview` and `DotWidgetView`, and
+    `DotWidgetAppWidget.image(context, key)` on Android.
   - 11 new samples and 17 new conformance cases.
   - Node `game`: snake or a space shooter on a dot board, with shared rules in
     `Games.kt` and `Games.swift`. Apps play it in real time (`interactive`); home-screen
@@ -91,7 +109,7 @@ First public version.
     (SwiftUI, for `Button(intent:)`).
   - Android widgets draw dot-matrix text with a clock binding as a live clock in the Doto
     font, so it ticks every minute instead of waiting for the next widget update.
-- DotSpec v3, with its own generated schema (`schema/dotspec.v3.schema.json`), in Kotlin,
+- DotWidget v3, with its own generated schema (`schema/dotwidget.v3.schema.json`), in Kotlin,
   Swift and Rust. v1 and v2 specs keep working.
   - Game `rules`: up to 8 things, a player (steer or step, tail, fixed body, fire, falling and
     jumping), spawns, hits with actions, lives, goals, and value rules (`when`) that change
@@ -101,7 +119,7 @@ First public version.
   - `tap` actions on the widget and on containers: `open`, `sheet` (title, text, up to 6
     rows), `app` (Android package, iOS URL scheme) and `none`.
   - Node `html`: html, css and js run in an offline, sandboxed web view in the host app, with
-    `dotspec.tap` as the only bridge. Home screens show a snapshot or the label.
-  - `DotSpecEdits` / `dotspec::edit`: set, add and remove operations by path, validated.
+    `dotwidget.tap` as the only bridge. Home screens show a snapshot or the label.
+  - `DotWidgetEdits` / `dotwidget_engine::edit`: set, add and remove operations by path, validated.
   - `Support.of`: per-platform support report for badges and filters.
   - 6 new samples, 27 new conformance cases and 4 game replays.

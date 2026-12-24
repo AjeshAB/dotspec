@@ -1,4 +1,4 @@
-// Converted from the DotSpec JSON sample of the same name.
+// Converted from the DotWidget JSON sample of the same name.
 widget({
   name: "Weather detail",
   sizes: ["medium"],

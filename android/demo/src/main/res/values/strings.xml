@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">DotSpec Demo</string>
-    <string name="widget_small">DotSpec small</string>
-    <string name="widget_medium">DotSpec medium</string>
-    <string name="widget_large">DotSpec large</string>
-    <string name="widget_description">A sample DotSpec widget. Tap it to show the next design.</string>
+    <string name="app_name">DotWidget Demo</string>
+    <string name="widget_small">DotWidget small</string>
+    <string name="widget_medium">DotWidget medium</string>
+    <string name="widget_large">DotWidget large</string>
+    <string name="widget_description">A sample DotWidget widget. Tap it to show the next design.</string>
 </resources>

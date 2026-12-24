@@ -1,6 +1,6 @@
 # Conformance corpus
 
-Every DotSpec implementation runs these files in its test suite, so the Kotlin, Swift and Rust
+Every DotWidget implementation runs these files in its test suite, so the Kotlin, Swift and Rust
 code agree on what is valid and on what a spec shows.
 
 | File | What each implementation checks |
@@ -12,8 +12,8 @@ code agree on what is valid and on what a spec shows.
 
 Where they run:
 
-- Kotlin: `kotlin/dotspec-core/src/jvmTest` (`ConformanceTest`, `ResolveConformanceTest`) and `kotlin/dotspec-quickjs/src/jvmTest` (`JsWidgetsTest`)
-- Swift: `ios/DotSpecKit/Tests/DotSpecKitTests` (`ConformanceTests`, `ResolveConformanceTests`, `JSWidgetTests`)
+- Kotlin: `kotlin/dotwidget-core/src/jvmTest` (`ConformanceTest`, `ResolveConformanceTest`) and `kotlin/dotwidget-quickjs/src/jvmTest` (`JsWidgetsTest`)
+- Swift: `ios/DotWidgetKit/Tests/DotWidgetKitTests` (`ConformanceTests`, `ResolveConformanceTests`, `JSWidgetTests`)
 - Rust: `rust/tests/conformance.rs` (samples, legacy conversions and `invalid.json`)
 - Node: `js/check.mjs samples/*.js` in CI
 

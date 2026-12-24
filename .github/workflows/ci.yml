@@ -43,16 +43,16 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
       - name: Core tests (validator, resolver, conformance)
-        run: ./gradlew :dotspec-core:jvmTest --stacktrace
+        run: ./gradlew :dotwidget-core:jvmTest --stacktrace
       - name: JavaScript widgets in QuickJS (samples, params, actions, limits, old JSON)
-        run: ./gradlew :dotspec-quickjs:jvmTest --stacktrace
+        run: ./gradlew :dotwidget-quickjs:jvmTest --stacktrace
       - name: Render every sample with the Compose preview renderer
-        run: ./gradlew :dotspec-compose:desktopTest --stacktrace
+        run: ./gradlew :dotwidget-compose:desktopTest --stacktrace
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: compose-goldens
-          path: kotlin/dotspec-compose/build/goldens
+          path: kotlin/dotwidget-compose/build/goldens
           if-no-files-found: ignore
 
   android:
@@ -70,10 +70,10 @@ jobs:
           packages: platform-tools
       - uses: gradle/actions/setup-gradle@v4
       - name: Build
-        run: ./gradlew :dotspec-glance:assembleRelease :demo-android:assembleDebug --stacktrace
+        run: ./gradlew :dotwidget-glance:assembleRelease :demo-android:assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: dotspec-demo-debug-apk
+          name: dotwidget-demo-debug-apk
           path: android/demo/build/outputs/apk/debug/*.apk
 
   rust:
@@ -102,13 +102,13 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
       - name: Compile the Kotlin iOS targets
-        run: ./gradlew :dotspec-core:compileKotlinIosSimulatorArm64 :dotspec-compose:compileKotlinIosSimulatorArm64 --stacktrace
+        run: ./gradlew :dotwidget-core:compileKotlinIosSimulatorArm64 :dotwidget-compose:compileKotlinIosSimulatorArm64 --stacktrace
       - name: Build the iOS demo app and widget
         run: |
           brew install xcodegen
           cd ios/Demo
           xcodegen
-          xcodebuild -project DotSpecDemo.xcodeproj -scheme DotSpecDemo \
+          xcodebuild -project DotWidgetDemo.xcodeproj -scheme DotWidgetDemo \
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build | tail -n 50
           exit ${PIPESTATUS[0]}

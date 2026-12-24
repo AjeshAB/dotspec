@@ -1,4 +1,4 @@
-# Contributing to DotSpec
+# Contributing to DotWidget
 
 Thanks for helping. Bug reports, new samples, renderer fixes and ports are all welcome.
 
@@ -15,16 +15,16 @@ Thanks for helping. Bug reports, new samples, renderer fixes and ports are all w
    Swift and Rust validators must agree with it.
 3. Add or update a case in `conformance/` that shows the behaviour, and a sample in `samples/`
    if it is something people will draw.
-4. If you changed `js/dotspec.js` or `js/legacy.js`, run `node js/build.mjs` and commit the
+4. If you changed `js/dotwidget.js` or `js/legacy.js`, run `node js/build.mjs` and commit the
    copies it writes into Kotlin and Swift.
 5. Run the tests you can:
 
    ```sh
    node js/check.mjs samples/*.js
-   ./gradlew :dotspec-core:jvmTest :dotspec-quickjs:jvmTest
+   ./gradlew :dotwidget-core:jvmTest :dotwidget-quickjs:jvmTest
    (cd rust && cargo test)
    swift test                 # on macOS
-   ./gradlew :dotspec-compose:desktopTest
+   ./gradlew :dotwidget-compose:desktopTest
    ```
 
    CI runs all of them, including the Android build, on every pull request.

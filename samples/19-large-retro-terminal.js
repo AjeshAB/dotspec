@@ -1,4 +1,4 @@
-// Converted from the DotSpec JSON sample of the same name.
+// Converted from the DotWidget JSON sample of the same name.
 widget({
   name: "Retro terminal",
   sizes: ["large"],
@@ -11,7 +11,7 @@ widget({
     return Column(
       { gap: 6 },
       Modifier.padding(18),
-      Text("> dotspec --status", { style: "caption", color: "muted" }),
+      Text("> dotwidget --status", { style: "caption", color: "muted" }),
       Divider({ thickness: 1, color: "muted" }),
       TextClock({ format: "TIME    {hm}", style: "title", maxLines: 1 }),
       Text("DATE    " + ctx.time.year + "-" + pad2(ctx.time.month) + "-" + pad2(ctx.time.day), { style: "title", maxLines: 1 }),

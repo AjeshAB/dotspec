@@ -1,4 +1,4 @@
-//! Rust port of DotSpecValidator.kt. Same rules, same issue codes; both are checked
+//! Rust port of DotWidgetValidator.kt. Same rules, same issue codes; both are checked
 //! against samples/ and conformance/invalid.json so they cannot drift apart.
 
 use crate::bindings::{self, Kind, Segment};
@@ -129,8 +129,8 @@ static URL_LIKE: LazyLock<Regex> =
 static CONTROL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]").unwrap());
 
 /// Parse with the same strictness as the Kotlin reference (unknown keys and node types are errors).
-pub fn parse(json: &str) -> Result<DotSpec, String> {
-    serde_json::from_str::<DotSpec>(json).map_err(|e| e.to_string())
+pub fn parse(json: &str) -> Result<DotWidgetSpec, String> {
+    serde_json::from_str::<DotWidgetSpec>(json).map_err(|e| e.to_string())
 }
 
 pub fn validate_json(json: &str) -> Report {
@@ -144,8 +144,8 @@ pub fn validate_json(json: &str) -> Report {
     }
 }
 
-pub fn validate_value(value: &serde_json::Value) -> (Option<DotSpec>, Report) {
-    match serde_json::from_value::<DotSpec>(value.clone()) {
+pub fn validate_value(value: &serde_json::Value) -> (Option<DotWidgetSpec>, Report) {
+    match serde_json::from_value::<DotWidgetSpec>(value.clone()) {
         Ok(spec) => {
             let r = validate(&spec);
             (Some(spec), r)
@@ -170,19 +170,19 @@ pub(crate) fn len16(s: &str) -> usize {
     s.encode_utf16().count()
 }
 
-pub fn validate(spec: &DotSpec) -> Report {
+pub fn validate(spec: &DotWidgetSpec) -> Report {
     let mut r = Report::default();
     if spec.v < V1 || spec.v > VERSION {
-        r.err("$.v", "version", format!("Unknown DotSpec version {}; use 1, 2 or {VERSION}.", spec.v));
+        r.err("$.v", "version", format!("Unknown DotWidget version {}; use 1, 2 or {VERSION}.", spec.v));
     } else {
         if spec.v < 2 {
             for f in crate::versions::v2_features(spec) {
-                r.err(f.path, "version", format!("This uses {}, which needs DotSpec v2; set \"v\": 2.", f.what));
+                r.err(f.path, "version", format!("This uses {}, which needs DotWidget v2; set \"v\": 2.", f.what));
             }
         }
         if spec.v < 3 {
             for f in crate::versions::v3_features(spec) {
-                r.err(f.path, "version", format!("This uses {}, which needs DotSpec v3; set \"v\": 3.", f.what));
+                r.err(f.path, "version", format!("This uses {}, which needs DotWidget v3; set \"v\": 3.", f.what));
             }
         }
     }
@@ -254,7 +254,7 @@ pub fn validate(spec: &DotSpec) -> Report {
     visit(spec, &spec.root, "$.root".to_string(), 1, &mut count, &mut max_depth_seen, &mut r);
     let max = max_nodes(spec.v);
     if count > max {
-        let more = if spec.v < 2 && count <= MAX_NODES_V2 { format!(" DotSpec v2 allows {MAX_NODES_V2}.") } else { String::new() };
+        let more = if spec.v < 2 && count <= MAX_NODES_V2 { format!(" DotWidget v2 allows {MAX_NODES_V2}.") } else { String::new() };
         r.err("$.root", "node_count", format!("Too many nodes ({count}); the limit is {max}.{more}"));
     }
     let depth_limit = max_depth(spec.v);
@@ -264,7 +264,7 @@ pub fn validate(spec: &DotSpec) -> Report {
     r
 }
 
-fn visit(spec: &DotSpec, node: &Node, path: String, depth: usize, count: &mut usize, max_depth: &mut usize, r: &mut Report) {
+fn visit(spec: &DotWidgetSpec, node: &Node, path: String, depth: usize, count: &mut usize, max_depth: &mut usize, r: &mut Report) {
     *count += 1;
     *max_depth = (*max_depth).max(depth);
     check_node(spec, node, &path, r);
@@ -283,7 +283,7 @@ pub(crate) fn color(r: &mut Report, p: String, v: Option<&str>) {
     }
 }
 
-fn check_node(spec: &DotSpec, node: &Node, path: &str, r: &mut Report) {
+fn check_node(spec: &DotWidgetSpec, node: &Node, path: &str, r: &mut Report) {
     if let Some(c) = node.container() {
         if c.children.is_empty() {
             r.err(format!("{path}.children"), "empty", "A container needs at least one child.");
@@ -518,8 +518,8 @@ static ANDROID_PACKAGE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-zA-Z
 static IOS_SCHEME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-zA-Z][a-zA-Z0-9+.-]{0,31}$").unwrap());
 static ACTION_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[A-Za-z_][A-Za-z0-9_]{0,31}$").unwrap());
 
-/// v3 tap actions. Same checks and order as checkTap in DotSpecValidator.kt; code "tap".
-pub(crate) fn check_tap(spec: &DotSpec, t: &TapAction, path: &str, r: &mut Report) {
+/// v3 tap actions. Same checks and order as checkTap in DotWidgetValidator.kt; code "tap".
+pub(crate) fn check_tap(spec: &DotWidgetSpec, t: &TapAction, path: &str, r: &mut Report) {
     let sheet_fields = t.text.is_some() || !t.rows.is_empty();
     let app_fields = t.android.is_some() || t.ios.is_some();
     match t.kind {
@@ -599,7 +599,7 @@ pub(crate) fn check_tap(spec: &DotSpec, t: &TapAction, path: &str, r: &mut Repor
 }
 
 /// A 0..1 literal or one numeric binding (progress values, grid progress).
-fn fraction(spec: &DotSpec, p: &str, value: &str, r: &mut Report) {
+fn fraction(spec: &DotWidgetSpec, p: &str, value: &str, r: &mut Report) {
     if let Some(lit) = kotlin_double(value.trim()) {
         if !(0.0..=1.0).contains(&lit) {
             r.err(p, "range", "Progress value must be between 0 and 1.");
@@ -623,7 +623,7 @@ fn fraction(spec: &DotSpec, p: &str, value: &str, r: &mut Report) {
 }
 
 /// A countdown data source without `from` has no progress. Returns true for non-countdowns.
-fn countdown_has_from(spec: &DotSpec, ns: &str) -> bool {
+fn countdown_has_from(spec: &DotWidgetSpec, ns: &str) -> bool {
     match spec.data.get(ns) {
         Some(DataSource::Countdown(c)) => c.from.is_some(),
         _ => true,
@@ -639,7 +639,7 @@ fn kotlin_double(s: &str) -> Option<f64> {
     s.parse::<f64>().ok()
 }
 
-pub(crate) fn template(spec: &DotSpec, path: &str, value: &str, r: &mut Report) {
+pub(crate) fn template(spec: &DotWidgetSpec, path: &str, value: &str, r: &mut Report) {
     let segments = match bindings::parse(value) {
         Ok(s) => s,
         Err(e) => {
@@ -660,7 +660,7 @@ pub(crate) fn template(spec: &DotSpec, path: &str, value: &str, r: &mut Report) 
     }
 }
 
-fn hint(spec: &DotSpec, b: &bindings::Binding) -> String {
+fn hint(spec: &DotWidgetSpec, b: &bindings::Binding) -> String {
     let fields: Option<Vec<&str>> = bindings::global(&b.namespace)
         .map(|defs| defs.iter().map(|d| d.field).collect())
         .or_else(|| spec.data.get(&b.namespace).map(|src| bindings::fields_for(src).iter().map(|d| d.field).collect()));
