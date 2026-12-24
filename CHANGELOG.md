@@ -4,6 +4,24 @@
 
 Widgets are JavaScript now. This replaces the JSON widget format.
 
+- Runtime version 5: widgets can show data from any JSON API.
+  - `api: { url, method, query, headers, body, pick }` makes a request on every refresh, with
+    `{name}` filled from params and built-in times (`now`, `today`, `monthStart`, `monthStartUnix`
+    and more). The picked response is kept, so a failed refresh still shows the last data, and
+    reaches `render` as `ctx.api` (`ok`, `loading`, `stale`, `status`, `at`, `error`, `data`,
+    `get`).
+  - `pick(json, path, fallback)` with `[*]`, negative indexes and `| sum`, `| count`, `| max` and
+    other combines.
+  - `Param.secret` for the person's own API key: always an empty default, kept on the phone by
+    hosts, never drawn. `Param.url` for an address the person types in; `fetch` may reach its
+    host (https, a domain name, no IPs or local names).
+  - `fetch` can `POST` with a body (16 KB) and sends the `Authorization` header, which was
+    dropped before. Kotlin `WidgetHost.fetch(FetchRequest)` and Swift
+    `WidgetHost.fetch(_: FetchRequest)` carry the method and body; hosts that only implement the
+    GET `fetch` keep working.
+  - `WidgetInfo` reports `hasApi`, `api`, `secretParams` and `allowedHosts(params)`.
+  - Samples: any API value, OpenRouter credits, Claude API spend and OpenAI API spend.
+
 - One runtime, `js/dotspec.js`, for every platform: `widget({...})` with Compose-style UI
   (`Column`, `Row`, `Box`, `Text`, `ProgressRing`, `Chart`, `Board`, `TextClock`, `Button` and
   more, with `Modifier` chains), editor params (`Param.text`, `color`, `toggle`, `number`,

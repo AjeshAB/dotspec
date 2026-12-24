@@ -49,7 +49,7 @@ fn old_json_widgets_without_games_or_pages_still_validate() {
 #[test]
 fn every_js_sample_checks_clean() {
     let samples = files("samples", "js");
-    assert_eq!(samples.len(), 41);
+    assert_eq!(samples.len(), 45);
     let mut problems = Vec::new();
     for path in samples {
         let name = path.file_name().unwrap().to_string_lossy().to_string();

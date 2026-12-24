@@ -80,11 +80,19 @@ data class StateResult(val state: JsonElement, val warnings: List<ScriptWarning>
 /** What a host lets a widget reach. */
 interface WidgetHost {
     /**
-     * Fetches an https URL whose host the widget declared (checked before this is called).
+     * Fetches an https URL whose host the widget may reach (checked before this is called).
      * Return the status and body as text; keep bodies small (the default limit is 256 KB).
      */
     suspend fun fetch(url: String, headers: Map<String, String>): FetchResponse =
         FetchResponse(error = "This host gives widgets no network.")
+
+    /**
+     * Sends [request]: GET, or POST with a body. Hosts that only implement the GET [fetch] above
+     * keep working for GET; a POST to them fails with a clear message.
+     */
+    suspend fun fetch(request: FetchRequest): FetchResponse =
+        if (request.method == "GET" && request.body == null) fetch(request.url, request.headers)
+        else FetchResponse(error = "This host can't send ${request.method} requests for widgets.")
 
     fun log(message: String) {}
 
@@ -92,6 +100,16 @@ interface WidgetHost {
         val None = object : WidgetHost {}
     }
 }
+
+/** One request from a widget, already checked: https, an allowed host, safe headers, a small body. */
+data class FetchRequest(
+    val url: String,
+    /** GET or POST. */
+    val method: String = "GET",
+    val headers: Map<String, String> = emptyMap(),
+    /** The request body for POST, at most [WidgetSession.MAX_REQUEST_BODY] characters. */
+    val body: String? = null,
+)
 
 @Serializable
 data class FetchResponse(val status: Int = 0, val body: String = "", val error: String? = null)
@@ -148,7 +166,7 @@ class WidgetSession internal constructor(
 ) {
     private var input: String = "{}"
     private var fetches = 0
-    private var hosts: List<String> = emptyList()
+    private var params: JsonObject = JsonObject(emptyMap())
     private var uses: List<String> = emptyList()
 
     /** The widget's own description of itself. */
@@ -165,7 +183,6 @@ class WidgetSession internal constructor(
         load(source, "widget.js", cache)
         val raw = call("__dotspec.inspect()")
         info = json.decodeFromString(WidgetInfo.serializer(), raw)
-        hosts = info.hosts
         uses = info.uses
     }
 
@@ -227,6 +244,7 @@ class WidgetSession internal constructor(
     /** Runs load(), which may fetch; returns the new state. */
     suspend fun load(input: WidgetInput): StateResult {
         fetches = 0
+        params = input.params
         this.input = encode(input)
         return state(call("await __dotspec.load()", limits.loadTimeoutMs))
     }
@@ -269,23 +287,35 @@ class WidgetSession internal constructor(
         fun fail(msg: String) = json.encodeToString(FetchResponse.serializer(), FetchResponse(error = msg))
         val host = Regex("^https://([^/?#:]+)(:443)?([/?#]|$)").find(url)?.groupValues?.get(1)?.lowercase()
             ?: return fail("Widgets fetch https addresses only.")
-        if (host !in hosts) return fail("$host is not in the widget's hosts.")
+        if (urlHost(url) != host || host !in info.allowedHosts(params)) return fail("$host is not one of the hosts this widget may reach.")
         if (++fetches > MAX_FETCHES) return fail("At most $MAX_FETCHES fetches per load.")
+        val opts = runCatching { json.parseToJsonElement(options ?: "{}").jsonObject }.getOrNull() ?: JsonObject(emptyMap())
+        val method = ((opts["method"] as? JsonPrimitive)?.content ?: "GET").uppercase()
+        if (method !in METHODS) return fail("Widgets can GET or POST (got $method).")
+        val body = (opts["body"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        if (body != null && method == "GET") return fail("A GET request has no body.")
+        if (body != null && body.length > MAX_REQUEST_BODY) return fail("A request body is at most $MAX_REQUEST_BODY characters.")
         val headers = runCatching {
-            json.parseToJsonElement(options ?: "{}").jsonObject["headers"]?.jsonObject
+            (opts["headers"] as? JsonObject)
                 ?.mapValues { (it.value as? JsonPrimitive)?.content.orEmpty() }
-                ?.filterKeys { it.lowercase() !in BLOCKED_HEADERS }
+                ?.filterKeys { it.lowercase() !in BLOCKED_HEADERS && HEADER_NAME.matches(it) }
+                ?.filterValues { '\r' !in it && '\n' !in it }
         }.getOrNull().orEmpty()
-        val r = runCatching { host(url, headers) }.getOrElse { FetchResponse(error = it.message ?: "fetch failed") }
+        val request = FetchRequest(url, method, headers, body)
+        val r = runCatching { this.host.fetch(request) }.getOrElse { FetchResponse(error = it.message ?: "fetch failed") }
         return json.encodeToString(FetchResponse.serializer(), r.copy(body = r.body.take(MAX_BODY)))
     }
-
-    private suspend fun host(url: String, headers: Map<String, String>) = this.host.fetch(url, headers)
 
     companion object {
         const val MAX_FETCHES = 4
         const val MAX_BODY = 256 * 1024
-        private val BLOCKED_HEADERS = setOf("cookie", "authorization", "host", "proxy-authorization")
+        const val MAX_REQUEST_BODY = 16 * 1024
+        private val METHODS = setOf("GET", "POST")
+        // Authorization is allowed: widgets send the person's own key (a Param.secret) to their API.
+        private val BLOCKED_HEADERS = setOf(
+            "cookie", "host", "proxy-authorization", "content-length", "connection", "transfer-encoding", "te", "upgrade", "trailer",
+        )
+        private val HEADER_NAME = Regex("^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$")
 
         internal val json = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true }
 

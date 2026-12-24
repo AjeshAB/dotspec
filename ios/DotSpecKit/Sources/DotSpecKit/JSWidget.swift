@@ -79,6 +79,41 @@ public struct ParamSpec: Codable, Sendable, Equatable {
     public var min: Double?
     public var step: Double?
     public var options: [ParamOption]?
+    /// Param.secret: a key or token. Keep it on the phone; never publish, share or send it to an AI.
+    public var secret: Bool?
+    /// "url" for Param.url: an https address whose host load() may fetch from.
+    public var format: String?
+
+    public var isSecret: Bool { secret == true }
+    public var isURL: Bool { format == "url" }
+}
+
+/// What a widget's api asks for, from widget({ api: ... }).
+public struct ApiInfo: Codable, Sendable, Equatable {
+    /// GET or POST.
+    public var method: String?
+    /// The address's host when it is written out in the widget.
+    public var host: String?
+    /// The Param.url the address starts with, when the person sets the address.
+    public var urlParam: String?
+    /// The names api.pick keeps from the response.
+    public var picks: [String]?
+    /// True when api is a function of ctx, so its address is known only when it runs.
+    public var dynamic: Bool?
+}
+
+/// The lower-case host of an https address with a domain name, or nil: no IP addresses, no local
+/// names, port 443 only. The same rule as the runtime's urlHost.
+public func widgetURLHost(_ url: String) -> String? {
+    let pattern = #"^https://([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+)(:443)?([/?#]|$)"#
+    guard let re = try? NSRegularExpression(pattern: pattern),
+          let m = re.firstMatch(in: url, range: NSRange(url.startIndex..., in: url)),
+          let r = Range(m.range(at: 1), in: url) else { return nil }
+    let h = url[r].lowercased()
+    let last = h.split(separator: ".").last.map(String.init) ?? ""
+    guard last.contains(where: { $0.isLetter }), h.count <= 80 else { return nil }
+    for local in ["localhost", "local", "internal", "lan", "home.arpa"] where h == local || h.hasSuffix("." + local) { return nil }
+    return h
 }
 
 /// What a widget says about itself in widget({ ... }).
@@ -94,12 +129,29 @@ public struct WidgetInfo: Decodable, Sendable {
     public var tick: Int
     public var actions: [String]
     public var hasLoad: Bool
+    /// True when it declares api: a request the runtime makes on every refresh, before load().
+    public var hasApi: Bool?
+    /// What its api asks for, when it has one.
+    public var api: ApiInfo?
     public var hasTimeline: Bool
     public var initialState: JSONValue
     public var warnings: [ScriptWarning]
 
     public func supports(_ size: WidgetSize) -> Bool { sizes.contains(size) }
     public func declares(_ capability: String) -> Bool { uses.contains(capability) }
+
+    /// Params that hold a key or token: keep their values on the phone.
+    public var secretParams: [ParamSpec] { params.filter(\.isSecret) }
+
+    /// Every host load() may fetch from with these param values: hosts plus each Param.url's host.
+    public func allowedHosts(_ values: [String: JSONValue]) -> [String] {
+        var out = hosts
+        for p in params where p.isURL {
+            let v = values[p.key]?.stringValue ?? p.default.stringValue ?? ""
+            if let h = widgetURLHost(v), !out.contains(h) { out.append(h) }
+        }
+        return out
+    }
 }
 
 /// Phone data a widget reads as ctx.system. Hosts fill what iOS allows and leave the rest nil.

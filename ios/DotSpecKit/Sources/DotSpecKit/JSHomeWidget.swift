@@ -49,7 +49,25 @@ public struct JSWidgetStateStore: Sendable {
         defaults.set(json, forKey: "dotspec.state.\(id)")
     }
 
-    public func forget(_ id: String) { defaults.removeObject(forKey: "dotspec.state.\(id)") }
+    public func forget(_ id: String) {
+        defaults.removeObject(forKey: "dotspec.state.\(id)")
+        defaults.removeObject(forKey: "dotspec.loaded.\(id)")
+        defaults.removeObject(forKey: "dotspec.loadError.\(id)")
+    }
+
+    /// When load() last ran for this widget, or nil.
+    public func lastLoad(for id: String) -> Date? {
+        let t = defaults.double(forKey: "dotspec.loaded.\(id)")
+        return t > 0 ? Date(timeIntervalSince1970: t) : nil
+    }
+
+    /// Why the last load() failed (a script error, not an API error, which the widget sees itself).
+    public func loadError(for id: String) -> String? { defaults.string(forKey: "dotspec.loadError.\(id)") }
+
+    func markLoaded(_ id: String, at: Date, error: String?) {
+        defaults.set(at.timeIntervalSince1970, forKey: "dotspec.loaded.\(id)")
+        defaults.set(error, forKey: "dotspec.loadError.\(id)")
+    }
 }
 
 /// Builds WidgetKit timelines for a JavaScript widget. JavaScript runs here, while the timeline
@@ -65,14 +83,15 @@ public enum JSHomeWidget {
     /// time, else every 15 minutes, plus any moments its timeline() asks for. At most 60 entries.
     public static func entries(source: String, size: WidgetSize, params: [String: JSONValue] = [:],
                                state: JSONValue? = nil, system: SystemInfo, weather: WidgetWeather? = nil,
-                               quote: WidgetQuote? = nil, dark: Bool = false, from start: Date = Date()) -> [Entry] {
+                               quote: WidgetQuote? = nil, dark: Bool = false, loadError: String? = nil,
+                               from start: Date = Date()) -> [Entry] {
         let session: JSWidgetSession
         do { session = try JSWidgetSession(source: source) } catch {
             return [Entry(date: start, spec: nil, problem: "\(error)")]
         }
         func input(_ at: Date) -> WidgetInput {
             WidgetInput(size: size, now: at, dark: dark, params: params, state: state ?? session.info.initialState,
-                        system: system, weather: weather, quote: quote)
+                        system: system, weather: weather, quote: quote, loadError: loadError)
         }
         let first = session.render(input(start))
         guard let spec = first.spec else { return [Entry(date: start, spec: nil, problem: first.problems().first)] }
@@ -84,6 +103,34 @@ public enum JSHomeWidget {
             let r = session.render(input(date))
             return Entry(date: date, spec: r.spec ?? spec, problem: nil)
         }
+    }
+
+    /// Runs load() when the widget has one (or an api) and `refresh` minutes have passed since it
+    /// last ran, and saves the new state. Call it from the timeline provider before `entries`, so
+    /// widgets that fetch stay fresh on the home screen. Returns true when load() ran.
+    @discardableResult
+    public static func refreshIfDue(source: String, id: String, size: WidgetSize, params: [String: JSONValue] = [:],
+                                    store: JSWidgetStateStore, system: SystemInfo, host: WidgetHost = URLSessionWidgetHost(),
+                                    now: Date = Date()) async -> Bool {
+        guard let session = try? JSWidgetSession(source: source, host: host), session.info.hasLoad, session.info.refresh > 0 else { return false }
+        if let last = store.lastLoad(for: id), now.timeIntervalSince(last) < Double(session.info.refresh) * 60 - 30 { return false }
+        let input = WidgetInput(size: size, now: now, params: params, state: store.state(for: id) ?? session.info.initialState,
+                                system: system, loadError: store.loadError(for: id))
+        do {
+            let state = try await session.load(input)
+            store.save(state, for: id)
+            store.markLoaded(id, at: now, error: nil)
+        } catch {
+            store.markLoaded(id, at: now, error: String("\(error)".prefix(200)))
+        }
+        return true
+    }
+
+    /// When WidgetKit should ask for a new timeline: after the widget's `refresh` minutes, so
+    /// load() can run again; nil when it doesn't load.
+    public static func nextRefresh(source: String, after now: Date = Date()) -> Date? {
+        guard let info = try? JSWidgetSession(source: source).info, info.hasLoad, info.refresh > 0 else { return nil }
+        return now.addingTimeInterval(Double(info.refresh) * 60)
     }
 
     /// Runs an action from a home-screen button and saves the new state.

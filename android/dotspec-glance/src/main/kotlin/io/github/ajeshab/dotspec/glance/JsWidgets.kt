@@ -17,6 +17,7 @@ import io.github.ajeshab.dotspec.DotSpec
 import io.github.ajeshab.dotspec.DotSpecJson
 import io.github.ajeshab.dotspec.WidgetSize
 import io.github.ajeshab.dotspec.js.BytecodeCache
+import io.github.ajeshab.dotspec.js.FetchRequest
 import io.github.ajeshab.dotspec.js.FetchResponse
 import io.github.ajeshab.dotspec.js.WidgetHost
 import io.github.ajeshab.dotspec.js.WidgetInfo
@@ -245,23 +246,33 @@ object JsWidgets {
     }
 
     private fun host(context: Context) = object : WidgetHost {
-        override suspend fun fetch(url: String, headers: Map<String, String>): FetchResponse {
+        override suspend fun fetch(url: String, headers: Map<String, String>): FetchResponse = fetch(FetchRequest(url, "GET", headers))
+
+        override suspend fun fetch(request: FetchRequest): FetchResponse {
             if (!requireStore().allowNetwork(context)) return FetchResponse(error = "Network is off for widgets.")
-            return withContext(Dispatchers.IO) { httpGet(url, headers) }
+            return withContext(Dispatchers.IO) { http(request) }
         }
 
         override fun log(message: String) { Log.d(TAG, message) }
     }
 
-    /** GET only, no redirects (a redirect could leave the widget's hosts), small bodies. */
-    private fun httpGet(url: String, headers: Map<String, String>): FetchResponse {
-        val conn = URL(url).openConnection() as HttpURLConnection
+    /** GET or POST, no redirects (a redirect could leave the widget's hosts), small bodies. */
+    fun http(request: FetchRequest): FetchResponse {
+        val conn = URL(request.url).openConnection() as HttpURLConnection
         return try {
             conn.instanceFollowRedirects = false
+            conn.useCaches = false
             conn.connectTimeout = 8_000
             conn.readTimeout = 8_000
+            conn.requestMethod = request.method
             conn.setRequestProperty("User-Agent", "DotSpec-Widget")
-            headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
+            request.headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
+            request.body?.let { body ->
+                val bytes = body.toByteArray(Charsets.UTF_8)
+                conn.doOutput = true
+                conn.setFixedLengthStreamingMode(bytes.size)
+                conn.outputStream.use { it.write(bytes) }
+            }
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val body = stream?.use { s ->

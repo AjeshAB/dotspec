@@ -32,9 +32,10 @@ widget({
 ```
 
 The API is in [SPEC.md](SPEC.md) and the tree it lowers to in [TREE.md](TREE.md). There are
-41 sample widgets in [samples/](samples/): clocks and calendars in English, Malayalam, Hindi
+45 sample widgets in [samples/](samples/): clocks and calendars in English, Malayalam, Hindi
 and Tamil, countdowns, weather, battery and phone status, charts, a world clock, a next-alarm
-widget, a Bitcoin price that fetches, and turn-based games (snake, tic-tac-toe, 2048).
+widget, a Bitcoin price that fetches, a value from any JSON API, OpenRouter credits, Claude and
+OpenAI API spend, and turn-based games (snake, tic-tac-toe, 2048).
 
 ## What is in this repo
 

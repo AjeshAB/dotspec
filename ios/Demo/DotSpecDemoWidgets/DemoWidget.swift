@@ -92,7 +92,16 @@ struct DemoProvider: AppIntentTimelineProvider {
     }
 
     func timeline(for configuration: PickDesign, in context: Context) async -> Timeline<DemoEntry> {
-        Timeline(entries: entries(configuration, context.family), policy: .atEnd)
+        // Widgets that fetch (load or api) refresh here, then ask for a new timeline when due.
+        if let file = Samples.file(configuration.design?.id, family: context.family) {
+            let size = WidgetSize(context.family)
+            await JSHomeWidget.refreshIfDue(source: file.source, id: "\(file.id)-\(size.rawValue)", size: size,
+                                            store: Samples.store, system: IOSSystemInfo.current())
+            if let next = JSHomeWidget.nextRefresh(source: file.source) {
+                return Timeline(entries: entries(configuration, context.family), policy: .after(next))
+            }
+        }
+        return Timeline(entries: entries(configuration, context.family), policy: .atEnd)
     }
 
     private func entries(_ configuration: PickDesign, _ family: WidgetFamily) -> [DemoEntry] {

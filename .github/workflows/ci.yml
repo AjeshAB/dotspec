@@ -28,6 +28,8 @@ jobs:
         run: node js/build.mjs --check
       - name: Check every sample (sizes, dark mode, larger text, days ahead, taps, ticks)
         run: node js/check.mjs samples/*.js
+      - name: Runtime tests (api, pick, secret and url params, hosts)
+        run: node js/test.mjs
 
   kotlin:
     name: Kotlin core, QuickJS runtime and Compose previews
